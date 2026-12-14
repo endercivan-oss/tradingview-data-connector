@@ -36,17 +36,22 @@ class OandaClient:
                  session: Optional[requests.Session] = None, timeout: float = 15):
         self.token = token or os.getenv("OANDA_API_TOKEN")
         self.account_id = account_id or os.getenv("OANDA_ACCOUNT_ID")
-        if not self.token or not self.account_id:
-            raise OandaError("Set OANDA_API_TOKEN and OANDA_ACCOUNT_ID in .env (practice account)")
-        if not self.account_id.startswith("101-"):
-            # OANDA practice account ids start with 101-; live ones with 001-.
-            raise OandaError(f"{self.account_id} doesn't look like a practice account. "
-                             "This bot only trades OANDA demo accounts.")
+        if not self.token:
+            raise OandaError("Set OANDA_API_TOKEN in .env (practice account token)")
         self.http = session or requests.Session()
         self.http.headers.update({"Authorization": f"Bearer {self.token}",
                                   "Content-Type": "application/json",
                                   "Accept-Datetime-Format": "RFC3339"})
         self.timeout = timeout
+        if not self.account_id:
+            accounts = self._request("GET", "/accounts").get("accounts", [])
+            if len(accounts) != 1:
+                raise OandaError(f"Token has {len(accounts)} accounts; set OANDA_ACCOUNT_ID to choose one")
+            self.account_id = accounts[0]["id"]
+        if not self.account_id.startswith("101-"):
+            # OANDA practice account ids start with 101-; live ones with 001-.
+            raise OandaError(f"{self.account_id} doesn't look like a practice account. "
+                             "This bot only trades OANDA demo accounts.")
 
     def _request(self, method: str, path: str, **kw) -> dict:
         resp = self.http.request(method, PRACTICE_URL + path, timeout=self.timeout, **kw)

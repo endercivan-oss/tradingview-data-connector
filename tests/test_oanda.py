@@ -51,6 +51,8 @@ class FakeOanda:
         self.calls.append((method, url))
         path = urlparse(url).path
         assert url.startswith("https://api-fxpractice.oanda.com/v3/"), url
+        if path.endswith("/v3/accounts"):
+            return Resp(200, {"accounts": [{"id": ACCOUNT}]})
         if path.endswith("/summary"):
             return Resp(200, {"account": {"balance": self.balance, "currency": self.currency, "openTradeCount": 0}})
         if path.endswith("/openTrades"):
@@ -144,6 +146,10 @@ class TestSafety(unittest.TestCase):
     def test_live_account_refused(self):
         with self.assertRaises(OandaError):
             OandaClient("tok", "001-001-1234567-001")
+
+    def test_account_id_found_from_token(self):
+        client = OandaClient("tok", session=FakeOanda(None))
+        self.assertEqual(client.account_id, ACCOUNT)
 
     def test_missing_credentials(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("OANDA_")}

@@ -1,7 +1,8 @@
 """TradingView Data Connector"""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
-from .connector import TradingViewConnector
+from .auth import AuthenticationError, TradingViewAuth
+from .connector import TradingViewConnector, TradingViewError
 
-__all__ = ["TradingViewConnector"]
+__all__ = ["TradingViewConnector", "TradingViewAuth", "TradingViewError", "AuthenticationError"]

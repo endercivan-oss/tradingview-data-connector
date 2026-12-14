@@ -4,9 +4,8 @@ A forex bot built from the classic setups taught in BabyPips School. It tests
 each setup honestly on real prices and only recommends one that keeps working
 on data it was never tuned on.
 
-**Status: testing phase.** It finds trades and sizes them, but doesn't place
-orders. Live trading comes after a broker is chosen and a demo account confirms
-the results.
+**Status: demo trading.** It can trade an OANDA practice (demo) account
+automatically. Real-money trading is deliberately disabled in the code.
 
 ## Result of the search (EURUSD, GBPUSD, USDJPY, AUDUSD, 4-hour candles, Feb 2024 – Dec 2026)
 
@@ -50,6 +49,36 @@ python -m fxbot signal --balance 10000    # trade now? entry, stop, target, lot 
 python -m fxbot download --pair EURUSD    # refresh candles (TWELVE_DATA_API_KEY in .env)
 ```
 
+## Trade on an OANDA demo account
+
+1. Open a free practice account at oanda.com (choose the demo / practice account).
+2. In the OANDA hub, go to **Manage API Access** and generate a personal access token.
+3. Copy `.env.example` to `.env` and fill in `OANDA_API_TOKEN` and `OANDA_ACCOUNT_ID`
+   (practice account ids start with `101-`).
+4. Check the connection, then watch a dry run before letting it place orders:
+
+```bash
+python -m fxbot account
+python -m fxbot trade --dry-run      # logs what it would do, places nothing
+python -m fxbot trade                # places demo orders; Ctrl+C to stop
+```
+
+The bot checks OANDA every 5 minutes. When a 4-hour candle closes with a signal,
+it sends a market order with the stop-loss and take-profit already attached, so
+the trade is protected even if your computer turns off afterwards. It needs to
+keep running to catch new signals.
+
+Safety rules built in:
+- Practice server only; account ids that aren't practice accounts are refused.
+- At most one open trade per pair. Risk above 2% per trade is refused.
+- Signals older than 60 minutes are skipped, so a late start can't act on an old candle.
+- USD accounts only (position sizing is in USD).
+- Every decision is logged to `reports/journal.csv`.
+
+OANDA's 4-hour candles start at different hours than the data used for the
+backtest, so demo trades won't line up exactly with backtest trades. That's
+one reason to run the demo for a while: it shows how the strategy does in practice.
+
 ## How the backtest stays honest
 
 - Signals use closed candles only; entries fill at the next candle's open.
@@ -60,6 +89,6 @@ python -m fxbot download --pair EURUSD    # refresh candles (TWELVE_DATA_API_KEY
 
 ## Next steps
 
-1. Download fresh data and watch the signals for a few weeks.
-2. Pick a broker (OANDA is the simplest to connect) and run it on a demo account.
-3. Only then, real money, starting small.
+1. Run it on the OANDA demo for at least a few months (enough for 30+ trades).
+2. Compare the journal with the backtest: win rate around 35-40%, losses about 1% each.
+3. Only if the demo holds up, consider real money, starting small.

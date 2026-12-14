@@ -4,6 +4,9 @@
   python -m fxbot backtest --pair EURUSD       # detailed backtest of the chosen strategy
   python -m fxbot signal --balance 10000       # is there a trade right now?
   python -m fxbot download --pair EURUSD       # refresh data (needs TWELVE_DATA_API_KEY)
+  python -m fxbot account                      # check the OANDA demo connection
+  python -m fxbot trade --dry-run              # run on OANDA demo without placing orders
+  python -m fxbot trade                        # run on OANDA demo, placing orders
 """
 
 import argparse
@@ -77,17 +80,46 @@ def cmd_signal(args):
 
 def cmd_download(args):
     from . import data
-    try:
-        from dotenv import load_dotenv
-        load_dotenv()
-    except ImportError:
-        pass
+    _load_env()
     df = data.download(args.pair, args.timeframe, args.bars)
     # The newest candle may still be forming; drop it.
     df = df.iloc[:-1]
     path = os.path.join(args.data, f"{args.pair.upper()}_{args.timeframe}.csv")
     data.save(df, path)
     print(f"Saved {len(df)} candles to {path} (last closed: {df.index[-1]})")
+
+
+def _load_env():
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+
+
+def cmd_account(args):
+    from .oanda import OandaClient
+    _load_env()
+    client = OandaClient()
+    a = client.account_summary()
+    print(f"OANDA practice account {client.account_id}: balance {a['balance']} {a['currency']}, "
+          f"open trades {a.get('openTradeCount', '?')}, unrealized P/L {a.get('unrealizedPL', '?')}")
+    for t in client.open_trades():
+        print(f"  {t['instrument']} {t['currentUnits']} units @ {t['price']}  P/L {t.get('unrealizedPL')}")
+
+
+def cmd_trade(args):
+    from .oanda import OandaClient
+    from .trader import Trader
+    _load_env()
+    w = _winner()
+    pairs = args.pairs.split(",") if args.pairs else sorted(load_pairs(args.data, args.timeframe))
+    trader = Trader(OandaClient(), w["strategy"], w["params"], pairs, args.timeframe, args.risk,
+                    dry_run=args.dry_run, journal=os.path.join(ROOT, "reports", "journal.csv"))
+    if args.once:
+        trader.run_once()
+    else:
+        trader.run_forever()
 
 
 def main(argv=None) -> int:
@@ -108,8 +140,21 @@ def main(argv=None) -> int:
     d = sub.add_parser("download", help="download fresh candles from Twelve Data")
     d.add_argument("--pair", required=True)
     d.add_argument("--bars", type=int, default=5000)
+    sub.add_parser("account", help="show the OANDA demo account")
+    t = sub.add_parser("trade", help="trade the best strategy on the OANDA demo account")
+    t.add_argument("--pairs", help="comma-separated, default: all pairs in data/")
+    t.add_argument("--dry-run", action="store_true", help="log signals without placing orders")
+    t.add_argument("--once", action="store_true", help="run one cycle and exit")
     args = p.parse_args(argv)
-    {"search": cmd_search, "backtest": cmd_backtest, "signal": cmd_signal, "download": cmd_download}[args.cmd](args)
+    handlers = {"search": cmd_search, "backtest": cmd_backtest, "signal": cmd_signal, "download": cmd_download,
+     "account": cmd_account, "trade": cmd_trade}
+    try:
+        handlers[args.cmd](args)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

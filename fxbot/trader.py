@@ -1,0 +1,98 @@
+"""Run the winning strategy on an OANDA practice account.
+
+Each cycle, for every pair:
+1. Fetch completed 4h candles from OANDA.
+2. Skip if this candle was already handled, if it closed too long ago (a late
+   start must not act on an old signal), or if the pair already has an open trade.
+3. Compute the signal on the last closed candle. If there is one, size it at
+   ``risk_pct`` of the account balance and send a market order with the stop
+   and target attached.
+
+Every decision is appended to a CSV journal.
+"""
+
+import csv
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Callable, Dict, List, Optional
+
+from .oanda import OandaClient, to_instrument
+from .signal import current_signal
+
+TIMEFRAME_HOURS = {"1h": 1, "4h": 4, "1d": 24}
+
+
+class Trader:
+    def __init__(self, client: OandaClient, strategy: str, params: dict, pairs: List[str],
+                 timeframe: str = "4h", risk_pct: float = 1.0, max_signal_age_min: int = 60,
+                 dry_run: bool = False, journal: Optional[str] = "reports/journal.csv",
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc), log=print):
+        if risk_pct > 2:
+            raise ValueError("risk_pct above 2% is refused (BabyPips rule: risk 1-2% per trade)")
+        self.client, self.strategy, self.params = client, strategy, params
+        self.pairs = [p.upper() for p in pairs]
+        self.timeframe, self.risk_pct = timeframe, risk_pct
+        self.max_age = timedelta(minutes=max_signal_age_min)
+        self.dry_run, self.journal, self.now, self.log = dry_run, journal, now, log
+        self.last_seen: Dict[str, object] = {}
+
+    def run_once(self) -> List[dict]:
+        account = self.client.account_summary()
+        if account.get("currency") != "USD":
+            raise RuntimeError(f"Account currency is {account.get('currency')}; sizing supports USD accounts")
+        balance = float(account["balance"])
+        open_instruments = {t["instrument"] for t in self.client.open_trades()}
+        events = [self._handle_pair(p, balance, open_instruments) for p in self.pairs]
+        return [e for e in events if e]
+
+    def _handle_pair(self, pair: str, balance: float, open_instruments) -> Optional[dict]:
+        df = self.client.candles(pair, self.timeframe)
+        if df.empty:
+            return self._record(pair, None, "skip", "no candles")
+        bar = df.index[-1]
+        if self.last_seen.get(pair) == bar:
+            return None  # already handled this candle
+        self.last_seen[pair] = bar
+        closed_at = bar + timedelta(hours=TIMEFRAME_HOURS[self.timeframe])
+        if self.now() - closed_at > self.max_age:
+            return self._record(pair, bar, "skip", f"candle closed at {closed_at:%H:%M} UTC, too long ago")
+        if to_instrument(pair) in open_instruments:
+            return self._record(pair, bar, "skip", "trade already open")
+
+        sig = current_signal(df, pair, self.strategy, self.params, balance, self.risk_pct)
+        if sig.direction == 0:
+            return self._record(pair, bar, "none", "no signal")
+        units = int(round(sig.units)) * sig.direction
+        info = f"{'BUY' if units > 0 else 'SELL'} {abs(units)} stop {sig.stop:.5f} target {sig.target:.5f}"
+        if self.dry_run:
+            return self._record(pair, bar, "dry-run", info)
+        try:
+            fill = self.client.market_order(pair, units, sig.stop, sig.target)
+        except Exception as exc:  # keep going with the other pairs
+            return self._record(pair, bar, "error", f"{info}: {exc}")
+        return self._record(pair, bar, "order", f"{info} filled at {fill.get('price')}")
+
+    def _record(self, pair, bar, action, detail) -> dict:
+        event = {"time": self.now().isoformat(timespec="seconds"), "pair": pair,
+                 "candle": str(bar) if bar is not None else "", "action": action, "detail": detail}
+        self.log(f"[{event['time']}] {pair:<7} {action:<8} {detail}")
+        if self.journal:
+            os.makedirs(os.path.dirname(self.journal) or ".", exist_ok=True)
+            new = not os.path.exists(self.journal)
+            with open(self.journal, "a", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(event))
+                if new:
+                    w.writeheader()
+                w.writerow(event)
+        return event
+
+    def run_forever(self, poll_seconds: int = 300) -> None:
+        self.log(f"Trading {', '.join(self.pairs)} on OANDA practice, {self.timeframe} candles, "
+                 f"risk {self.risk_pct}% per trade{' (DRY RUN)' if self.dry_run else ''}. Ctrl+C to stop.")
+        while True:
+            try:
+                self.run_once()
+            except Exception as exc:
+                self.log(f"cycle failed, will retry: {exc}")
+            time.sleep(poll_seconds)

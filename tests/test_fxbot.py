@@ -1,0 +1,129 @@
+"""Tests for the forex bot. They focus on the backtester never flattering results."""
+
+import os
+import sys
+import unittest
+from unittest import mock
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from fxbot import indicators as ind  # noqa: E402
+from fxbot.backtest import run_backtest  # noqa: E402
+from fxbot.data import parse_response, to_api_symbol  # noqa: E402
+from fxbot.search import load_pairs, search  # noqa: E402
+from fxbot.signal import current_signal, position_units  # noqa: E402
+from fxbot.strategies import STRATEGIES  # noqa: E402
+
+DATA = os.path.join(os.path.dirname(__file__), "..", "data")
+
+
+def candles(rows):
+    """rows: list of (open, high, low, close)."""
+    idx = pd.date_range("2025-01-01", periods=len(rows), freq="4h")
+    return pd.DataFrame(rows, columns=["open", "high", "low", "close"], index=idx, dtype=float)
+
+
+def flat(n, price=1.0, rng=0.001):
+    return [(price, price + rng, price - rng, price)] * n
+
+
+class TestIndicators(unittest.TestCase):
+    def test_rsi_extremes(self):
+        up = pd.Series(np.arange(1, 40, dtype=float))
+        self.assertAlmostEqual(ind.rsi(up).iloc[-1], 100.0)
+        self.assertAlmostEqual(ind.rsi(-up).iloc[-1], 0.0)
+
+    def test_atr_of_constant_range(self):
+        df = candles(flat(40, rng=0.002))
+        self.assertAlmostEqual(ind.atr(df).iloc[-1], 0.004, places=9)
+
+    def test_indicators_do_not_look_ahead(self):
+        df = load_pairs(DATA)["EURUSD"]
+        for name, fn in STRATEGIES.items():
+            full = fn(df)
+            part = fn(df.iloc[:3000])
+            pd.testing.assert_series_equal(full.iloc[:3000], part, check_names=False, obj=name)
+
+
+class TestBacktest(unittest.TestCase):
+    def _run(self, rows, signal_at, direction=1, **kw):
+        df = candles(rows)
+        sig = pd.Series(0, index=df.index)
+        sig.iloc[signal_at] = direction
+        kw.setdefault("spread_pips", 0)
+        return run_backtest(df, sig, "EURUSD", **kw)
+
+    def test_enters_next_open_and_hits_target(self):
+        rows = flat(20) + [(1.0, 1.001, 0.999, 1.0), (1.0, 1.01, 0.999, 1.009)]
+        res = self._run(rows, 19, stop_atr=1.0, rr=2.0)  # ATR = 0.002
+        t = res.trades[0]
+        self.assertEqual(t.entry_time, pd.Timestamp("2025-01-01") + pd.Timedelta(hours=4 * 20))
+        self.assertAlmostEqual(t.entry, 1.0)
+        self.assertEqual(t.reason, "target")
+        self.assertAlmostEqual(t.r, 2.0)
+
+    def test_stop_first_when_both_touched(self):
+        rows = flat(21) + [(1.0, 1.02, 0.98, 1.0)]
+        res = self._run(rows, 19, stop_atr=1.0, rr=2.0)
+        self.assertEqual(res.trades[0].reason, "stop")
+        self.assertAlmostEqual(res.trades[0].r, -1.0)
+
+    def test_gap_through_stop_loses_more_than_1r(self):
+        rows = flat(21) + [(0.99, 0.991, 0.98, 0.985)]
+        res = self._run(rows, 19, stop_atr=1.0, rr=2.0)
+        self.assertEqual(res.trades[0].reason, "stop (gap)")
+        self.assertAlmostEqual(res.trades[0].r, -5.0)
+
+    def test_spread_is_charged(self):
+        rows = flat(20) + [(1.0, 1.001, 0.999, 1.0), (1.0, 1.01, 0.999, 1.009)]
+        res = self._run(rows, 19, stop_atr=1.0, rr=2.0, spread_pips=2)
+        self.assertAlmostEqual(res.trades[0].entry, 1.0002)
+
+    def test_short_trade(self):
+        rows = flat(20) + [(1.0, 1.001, 0.999, 1.0), (1.0, 1.001, 0.99, 0.991)]
+        res = self._run(rows, 19, direction=-1, stop_atr=1.0, rr=2.0)
+        self.assertEqual(res.trades[0].reason, "target")
+        self.assertAlmostEqual(res.trades[0].r, 2.0)
+
+    def test_signal_on_last_bar_does_not_trade(self):
+        res = self._run(flat(25), 24)
+        self.assertEqual(res.trades, [])
+
+
+class TestSearchAndSignal(unittest.TestCase):
+    def test_search_on_real_data_ranks_all_strategies(self):
+        results = search(load_pairs(DATA))
+        self.assertEqual(len(results), len(STRATEGIES))
+        self.assertTrue(all("stop_atr" in c.params for c in results))
+
+    def test_position_size(self):
+        self.assertAlmostEqual(position_units("EURUSD", 1.08, 0.005, 100), 20_000)
+        self.assertAlmostEqual(position_units("USDJPY", 150.0, 0.75, 100), 20_000)
+        with self.assertRaises(ValueError):
+            position_units("EURGBP", 0.85, 0.005, 100)
+
+    def test_current_signal(self):
+        df = load_pairs(DATA)["EURUSD"]
+        s = current_signal(df, "EURUSD", "macd_trend", {"stop_atr": 2.0, "rr": 2.0})
+        self.assertIn(s.direction, (-1, 0, 1))
+        self.assertIn("EURUSD", s.describe())
+
+
+class TestData(unittest.TestCase):
+    def test_parse(self):
+        body = {"values": [{"datetime": "2025-01-02 04:00:00", "open": "1", "high": "2", "low": "0.5", "close": "1.5"},
+                           {"datetime": "2025-01-02 00:00:00", "open": "1", "high": "2", "low": "0.5", "close": "1"}]}
+        df = parse_response(body)
+        self.assertEqual(list(df["close"]), [1.0, 1.5])
+        self.assertEqual(to_api_symbol("eurusd"), "EUR/USD")
+
+    def test_error(self):
+        with self.assertRaises(RuntimeError):
+            parse_response({"status": "error", "message": "bad key"})
+
+
+if __name__ == "__main__":
+    unittest.main()

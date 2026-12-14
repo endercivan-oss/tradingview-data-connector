@@ -54,3 +54,9 @@ All numbers are settings, with these as defaults.
 
 ## Left to the builder
 File layout, CLI flag names, report format (console table plus a CSV of trades).
+
+## Update: strategy chosen by search
+At the user's request ("search and create the best one"), six BabyPips setups were
+tested instead of fixing the trend-pullback rules in advance. They were tuned on 60%
+of the history and judged on the rest. MACD + 200 EMA was the only one profitable on
+both. The trend pullback lost money during tuning and was rejected. See README.md.

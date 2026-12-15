@@ -52,3 +52,5 @@ One entry per weekly experiment. Newest at the bottom.
   stays rejected.
 - **Next idea:** a milder filter (ADX ≥ 20, BabyPips' "range below 20" line),
   or CHOP > 61.8 as the regime test, to keep more trades.
+- **Owner's decision (2026-12-15):** the gate stays as it is: total
+  walk-forward R must improve. Research sessions must not propose changing it.

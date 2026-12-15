@@ -65,7 +65,7 @@ def _all_trades(name, params, pairs, spread_mult=1.0) -> Dict[str, List[Trade]]:
     for pair, df in pairs.items():
         spread = DEFAULT_SPREAD_PIPS.get(pair, 1.5) * spread_mult
         out[pair] = run_backtest(df, strat(df, **params), pair, params["stop_atr"], params["rr"],
-                                 spread_pips=spread).trades
+                                 spread_pips=spread, breakeven_r=params.get("breakeven_r")).trades
     return out
 
 
@@ -73,9 +73,14 @@ def _window(trades: List[Trade], start, end) -> List[Trade]:
     return [t for t in trades if start <= t.entry_time < end]
 
 
-def walk_forward(name: str, pairs: Dict[str, pd.DataFrame], train_bars=2000, test_bars=500):
+def _grid(name: str, extra: dict = None) -> List[dict]:
+    """The strategy's parameter grid with a fixed change (e.g. break-even) applied to every entry."""
+    return [{**g, **(extra or {})} for g in PARAM_GRIDS[name]]
+
+
+def walk_forward(name: str, pairs: Dict[str, pd.DataFrame], train_bars=2000, test_bars=500, extra: dict = None):
     """Return (folds, unseen trades, parameters chosen per fold)."""
-    grid = PARAM_GRIDS[name]
+    grid = _grid(name, extra)
     runs = [_all_trades(name, p, pairs) for p in grid]  # signals are causal: run once, slice later
     n = min(len(df) for df in pairs.values())
     folds, oos_trades, chosen = [], [], []
@@ -108,8 +113,8 @@ def monte_carlo(r_values: np.ndarray, risk_pct=1.0, runs=2000, seed=7) -> dict:
             "p95_dd": float(np.percentile(dd, 95)), "loss_prob": float((ret < 0).mean())}
 
 
-def validate(name: str, pairs: Dict[str, pd.DataFrame], params: dict = None) -> Validation:
-    folds, oos_trades, chosen = walk_forward(name, pairs)
+def validate(name: str, pairs: Dict[str, pd.DataFrame], params: dict = None, extra: dict = None) -> Validation:
+    folds, oos_trades, chosen = walk_forward(name, pairs, extra=extra)
     if params is None:  # the setting walk-forward picked most often
         keys = [tuple(sorted(p.items())) for p in chosen]
         params = dict(max(set(keys), key=keys.count))
@@ -117,7 +122,7 @@ def validate(name: str, pairs: Dict[str, pd.DataFrame], params: dict = None) -> 
     mc = monte_carlo(np.array([t.r for t in oos_trades]))
 
     profitable = 0
-    for p in PARAM_GRIDS[name]:
+    for p in _grid(name, extra):
         profitable += sum(t.r for ts in _all_trades(name, p, pairs).values() for t in ts) > 0
     grid_share = float(profitable) / len(PARAM_GRIDS[name])
 

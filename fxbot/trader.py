@@ -4,7 +4,10 @@ Each cycle, for every pair:
 1. Fetch completed 4h candles from OANDA.
 2. Skip if this candle was already handled, if it closed too long ago (a late
    start must not act on an old signal), or if the pair already has an open trade.
-3. Compute the signal on the last closed candle. If there is one, size it at
+3. If a trade is open and the strategy uses break-even, move its stop to the
+   entry price once the closed candles since entry show it reached
+   ``breakeven_r`` R in profit (the same rule as the backtest).
+4. Compute the signal on the last closed candle. If there is one, size it at
    ``risk_pct`` of the account balance and send a market order with the stop
    and target attached.
 
@@ -16,6 +19,8 @@ import os
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional
+
+import pandas as pd
 
 from .oanda import OandaClient, to_instrument
 from .signal import current_signal
@@ -42,11 +47,36 @@ class Trader:
         if account.get("currency") != "USD":
             raise RuntimeError(f"Account currency is {account.get('currency')}; sizing supports USD accounts")
         balance = float(account["balance"])
-        open_instruments = {t["instrument"] for t in self.client.open_trades()}
-        events = [self._handle_pair(p, balance, open_instruments) for p in self.pairs]
+        open_trades = {t["instrument"]: t for t in self.client.open_trades()}
+        events = [self._handle_pair(p, balance, open_trades) for p in self.pairs]
         return [e for e in events if e]
 
-    def _handle_pair(self, pair: str, balance: float, open_instruments) -> Optional[dict]:
+    def _manage_breakeven(self, pair: str, trade: dict, df) -> Optional[dict]:
+        be = self.params.get("breakeven_r")
+        stop_order = trade.get("stopLossOrder") or {}
+        if be is None or "price" not in stop_order:
+            return None
+        entry, stop = float(trade["price"]), float(stop_order["price"])
+        direction = 1 if float(trade["currentUnits"]) > 0 else -1
+        risk = direction * (entry - stop)
+        if risk <= 0:
+            return None  # stop already at or beyond entry
+        since = df[df.index >= pd.Timestamp(trade["openTime"]).floor("s")]
+        if since.empty:
+            return None
+        best = since["high"].max() - entry if direction == 1 else entry - since["low"].min()
+        if best < be * risk:
+            return None
+        info = f"move stop {stop:.5f} -> {entry:.5f} (trade reached {best / risk:.1f}R)"
+        if self.dry_run:
+            return self._record(pair, df.index[-1], "dry-run", info)
+        try:
+            self.client.set_stop(trade["id"], pair, entry)
+        except Exception as exc:
+            return self._record(pair, df.index[-1], "error", f"{info}: {exc}")
+        return self._record(pair, df.index[-1], "breakeven", info)
+
+    def _handle_pair(self, pair: str, balance: float, open_trades) -> Optional[dict]:
         df = self.client.candles(pair, self.timeframe)
         if df.empty:
             return self._record(pair, None, "skip", "no candles")
@@ -54,11 +84,12 @@ class Trader:
         if self.last_seen.get(pair) == bar:
             return None  # already handled this candle
         self.last_seen[pair] = bar
+        trade = open_trades.get(to_instrument(pair))
+        if trade is not None:
+            return self._manage_breakeven(pair, trade, df) or self._record(pair, bar, "skip", "trade already open")
         closed_at = bar + timedelta(hours=TIMEFRAME_HOURS[self.timeframe])
         if self.now() - closed_at > self.max_age:
             return self._record(pair, bar, "skip", f"candle closed at {closed_at:%H:%M} UTC, too long ago")
-        if to_instrument(pair) in open_instruments:
-            return self._record(pair, bar, "skip", "trade already open")
 
         sig = current_signal(df, pair, self.strategy, self.params, balance, self.risk_pct)
         if sig.direction == 0:

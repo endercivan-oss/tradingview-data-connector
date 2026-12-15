@@ -107,3 +107,9 @@ class OandaClient:
         if not fill:
             raise OandaError(f"Order not filled: {body}")
         return fill
+
+    def set_stop(self, trade_id: str, pair: str, price: float) -> dict:
+        """Replace an open trade's stop-loss."""
+        d = price_decimals(pair)
+        return self._request("PUT", f"/accounts/{self.account_id}/trades/{trade_id}/orders",
+                             json={"stopLoss": {"price": f"{price:.{d}f}", "timeInForce": "GTC"}})

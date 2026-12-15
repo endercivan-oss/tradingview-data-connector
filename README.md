@@ -47,7 +47,7 @@ only those unseen trades count. Monte Carlo resamples them 2,000 times.
 
 | Strategy | Checks passed | Walk-forward | Monte Carlo: chance of loss |
 |---|---|---|---|
-| MACD + 200 EMA | **5/8** | +7.5R, 3/6 periods profitable | 39% |
+| MACD + 200 EMA (v1) | **5/8** | +7.5R, 3/6 periods profitable | 39% |
 | Trend pullback | 3/8 | +1.0R | 54% |
 | Bollinger range | 3/8 | -9.0R | 71% |
 | MA crossover | 1/8 | -26.1R | 91% |
@@ -65,12 +65,36 @@ MAE/MFE: how far it moved against and for us. For MACD trend, **31% of losing
 trades were at least +1R in profit before turning into a loss.** That is the
 first lead for improving it.
 
+## Versions: one change at a time, each one proven
+
+Every improvement is a new version in `fxbot/versions.json`, with the single
+change it makes, the hypothesis behind it and its full validation. A change
+becomes the current version only if it beats its parent on the same strict
+validation: at least as many checks passed, more walk-forward profit, a profit
+factor at least as high and no higher chance of loss. Rejected ideas are kept
+with their numbers so they aren't retried.
+
+| Version | Change | Checks | Walk-forward | Profit factor | Chance of loss | Status |
+|---|---|---|---|---|---|---|
+| v1 | MACD + 200 EMA as found by the search | 5/8 | +7.5R | 1.08 | 39% | superseded |
+| **v2** | **move stop to entry once +1R in profit** | **7/8** | **+10.0R** | **1.14** | **30%** | **current** |
+
+v2's hypothesis came from trade memory: 31% of v1's losing trades had been +1R
+in profit first. Caveat: that lead was found in the same history the
+validation uses, so the demo account is v2's real test. v2 still isn't approved
+for real money; it needs the chance of loss under 25%.
+
+The demo trader uses the current version automatically, including moving the
+stop to break-even on OANDA.
+
 ## Use
 
 ```bash
 pip install -r requirements.txt
 python -m fxbot search                    # re-run the strategy search
 python -m fxbot validate                  # strict tests + trade memory
+python -m fxbot versions                  # version history and current version
+python -m fxbot experiment --change '{"breakeven_r": 1.5}' --hypothesis "why"
 python -m fxbot backtest --pair EURUSD --trades trades.csv
 python -m fxbot signal --balance 10000    # trade now? entry, stop, target, lot size
 python -m fxbot download --pair EURUSD    # refresh candles (TWELVE_DATA_API_KEY in .env)

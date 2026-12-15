@@ -6,6 +6,9 @@ Rules:
 - Stop = entry -/+ stop_atr * ATR(14) of bar i; target = rr * stop distance.
 - If a bar touches both stop and target, the stop is assumed to fill first.
 - If a bar opens beyond the stop (a gap), the exit is at that worse open.
+- Optional break-even: once a trade has been ``breakeven_r`` R in profit at a
+  candle's close-out, the stop moves to the entry price from the *next* candle
+  (inside one candle the order of high and low is unknown).
 - One position per pair at a time; signals while in a trade are ignored.
 
 Results are in R (multiples of the amount risked), so they are independent of
@@ -79,7 +82,7 @@ class Result:
 
 def run_backtest(df: pd.DataFrame, signals: pd.Series, pair: str, stop_atr: float = 1.5,
                  rr: float = 2.0, spread_pips: Optional[float] = None, risk_pct: float = 1.0,
-                 atr_len: int = 14) -> Result:
+                 atr_len: int = 14, breakeven_r: Optional[float] = None) -> Result:
     spread = (DEFAULT_SPREAD_PIPS.get(pair.upper(), 1.5) if spread_pips is None else spread_pips) * pip_size(pair)
     a = ind.atr(df, atr_len).to_numpy()
     o, h, l = df["open"].to_numpy(), df["high"].to_numpy(), df["low"].to_numpy()
@@ -99,13 +102,15 @@ def run_backtest(df: pd.DataFrame, signals: pd.Series, pair: str, stop_atr: floa
         gap_stop = i > entry_i and ((d == 1 and o[i] <= pos.stop) or (d == -1 and o[i] >= pos.stop))
         if gap_stop:
             exit_px, reason = o[i], "stop (gap)"
-        elif adverse >= risk:
-            exit_px, reason = pos.stop, "stop"
+        elif (d == 1 and l[i] <= pos.stop) or (d == -1 and h[i] >= pos.stop):
+            exit_px, reason = pos.stop, ("stop" if pos.stop != pos.entry else "breakeven")
         elif favour >= rr * risk:
             exit_px, reason = pos.target, "target"
         else:
             pos.mae_r = max(pos.mae_r, adverse / risk)
             pos.mfe_r = max(pos.mfe_r, favour / risk)
+            if breakeven_r is not None and favour >= breakeven_r * risk:
+                pos.stop = pos.entry  # takes effect from the next candle
             return False
         pos.r = d * (exit_px - pos.entry) / risk
         if pos.r < 0:  # stopped: the stop (or gap) is the worst point; ignore the bar's other side

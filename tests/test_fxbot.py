@@ -168,3 +168,46 @@ class TestValidation(unittest.TestCase):
         v = validate("macd_trend", load_pairs(DATA))
         self.assertEqual(len(v.checks), 8)
         self.assertEqual(v.approved, all(c.passed for c in v.checks))
+
+
+class TestBreakevenAndVersions(unittest.TestCase):
+    def test_breakeven_turns_loss_into_zero(self):
+        from fxbot.backtest import run_backtest
+        # entry 1.0, risk 0.002; bar 21 reaches +1R (1.002); bar 22 falls through entry and the old stop.
+        rows = flat(20) + [(1.0, 1.0010, 0.9995, 1.0), (1.0, 1.0021, 0.9995, 1.0015), (1.0015, 1.0016, 0.99, 0.99)]
+        df = candles(rows)
+        sig = pd.Series(0, index=df.index); sig.iloc[19] = 1
+        plain = run_backtest(df, sig, "EURUSD", 1.0, 2.0, spread_pips=0).trades[0]
+        be = run_backtest(df, sig, "EURUSD", 1.0, 2.0, spread_pips=0, breakeven_r=1.0).trades[0]
+        self.assertAlmostEqual(plain.r, -1.0)
+        self.assertAlmostEqual(be.r, 0.0)
+        self.assertEqual(be.reason, "breakeven")
+
+    def test_breakeven_not_applied_within_same_candle(self):
+        from fxbot.backtest import run_backtest
+        # The candle that reaches +1R also dips below entry: the stop must not have moved yet.
+        rows = flat(20) + [(1.0, 1.0010, 0.9995, 1.0), (1.0, 1.0021, 0.9990, 1.0)]
+        df = candles(rows)
+        sig = pd.Series(0, index=df.index); sig.iloc[19] = 1
+        self.assertEqual(run_backtest(df, sig, "EURUSD", 1.0, 2.0, spread_pips=0, breakeven_r=1.0).trades, [])
+
+    def test_version_gate(self):
+        from fxbot.versions import better
+        base = {"score": 5, "walk_forward_r": 7.5, "profit_factor": 1.08, "mc_loss_prob": 0.39}
+        self.assertTrue(better({"score": 7, "walk_forward_r": 10, "profit_factor": 1.14, "mc_loss_prob": 0.30}, base)[0])
+        ok, why = better({"score": 6, "walk_forward_r": 12, "profit_factor": 1.2, "mc_loss_prob": 0.45}, base)
+        self.assertFalse(ok)
+        self.assertIn("chance of loss", why)
+
+    def test_experiment_recorded_and_not_repeated(self):
+        import tempfile
+        from fxbot import versions
+        pairs = load_pairs(DATA)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "v.json")
+            versions.init("macd_trend", pairs, path)
+            e = versions.experiment({"breakeven_r": 1.0}, "test", pairs, path)
+            self.assertEqual(e["id"], "v2")
+            self.assertIn(e["status"], ("current", "rejected"))
+            with self.assertRaises(RuntimeError):
+                versions.experiment({"breakeven_r": 1.0}, "again", pairs, path)

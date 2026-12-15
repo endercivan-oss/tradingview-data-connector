@@ -60,7 +60,8 @@ def evaluate(name: str, params: dict, pairs: Dict[str, pd.DataFrame], split: flo
     oos: Dict[str, List[Trade]] = {}
     for pair, df in pairs.items():
         cut = df.index[int(len(df) * split)]
-        res = run_backtest(df, strat(df, **params), pair, params["stop_atr"], params["rr"], risk_pct=risk_pct)
+        res = run_backtest(df, strat(df, **params), pair, params["stop_atr"], params["rr"], risk_pct=risk_pct,
+                           breakeven_r=params.get("breakeven_r"))
         is_trades += [t for t in res.trades if t.entry_time < cut]
         oos[pair] = [t for t in res.trades if t.entry_time >= cut]
     return is_trades, oos

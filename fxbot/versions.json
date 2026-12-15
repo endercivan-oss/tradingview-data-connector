@@ -1,0 +1,139 @@
+{
+  "current": "v2",
+  "versions": [
+    {
+      "id": "v1",
+      "parent": null,
+      "strategy": "macd_trend",
+      "change": {},
+      "hypothesis": "Baseline: the strategy as tested by the search.",
+      "created": "2026-12-15T19:04:01+00:00",
+      "status": "superseded",
+      "result": {
+        "score": 5,
+        "approved": false,
+        "params": {
+          "rr": 2.0,
+          "stop_atr": 2.0
+        },
+        "walk_forward_r": 7.49,
+        "trades": 153,
+        "profit_factor": 1.076,
+        "win_rate": 35.9,
+        "mc_loss_prob": 0.389,
+        "mc_dd95": 28.6,
+        "folds_r": [
+          -7.0,
+          8.0,
+          -3.0,
+          -3.5,
+          1.0,
+          12.0
+        ],
+        "checks": {
+          "Unseen trades": {
+            "value": "153 (need 50+)",
+            "passed": true
+          },
+          "Walk-forward profit": {
+            "value": "+7.5R",
+            "passed": true
+          },
+          "Profitable folds": {
+            "value": "3/6",
+            "passed": true
+          },
+          "Profit factor": {
+            "value": "1.08 (need 1.1+)",
+            "passed": false
+          },
+          "Monte Carlo 95% drawdown": {
+            "value": "28.6% (max 25%)",
+            "passed": false
+          },
+          "Monte Carlo chance of loss": {
+            "value": "39%",
+            "passed": false
+          },
+          "Parameter stability": {
+            "value": "100% of settings profitable",
+            "passed": true
+          },
+          "2x spread": {
+            "value": "+17.0R",
+            "passed": true
+          }
+        }
+      }
+    },
+    {
+      "id": "v2",
+      "parent": "v1",
+      "strategy": "macd_trend",
+      "change": {
+        "breakeven_r": 1.0
+      },
+      "hypothesis": "31% of losing trades were +1R in profit before losing. Moving the stop to entry at +1R should turn some of those losses into break-even trades.",
+      "created": "2026-12-15T19:04:01+00:00",
+      "status": "current",
+      "verdict": "better on every gate measure",
+      "result": {
+        "score": 7,
+        "approved": false,
+        "params": {
+          "breakeven_r": 1.0,
+          "rr": 2.0,
+          "stop_atr": 2.0
+        },
+        "walk_forward_r": 9.96,
+        "trades": 162,
+        "profit_factor": 1.138,
+        "win_rate": 24.7,
+        "mc_loss_prob": 0.299,
+        "mc_dd95": 23.6,
+        "folds_r": [
+          -7.0,
+          7.0,
+          -4.0,
+          1.0,
+          2.0,
+          11.0
+        ],
+        "checks": {
+          "Unseen trades": {
+            "value": "162 (need 50+)",
+            "passed": true
+          },
+          "Walk-forward profit": {
+            "value": "+10.0R",
+            "passed": true
+          },
+          "Profitable folds": {
+            "value": "4/6",
+            "passed": true
+          },
+          "Profit factor": {
+            "value": "1.14 (need 1.1+)",
+            "passed": true
+          },
+          "Monte Carlo 95% drawdown": {
+            "value": "23.6% (max 25%)",
+            "passed": true
+          },
+          "Monte Carlo chance of loss": {
+            "value": "30%",
+            "passed": false
+          },
+          "Parameter stability": {
+            "value": "83% of settings profitable",
+            "passed": true
+          },
+          "2x spread": {
+            "value": "+16.6R",
+            "passed": true
+          }
+        }
+      }
+    }
+  ]
+}

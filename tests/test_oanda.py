@@ -46,6 +46,7 @@ class FakeOanda:
         self.orders = []
         self.candles_df, self.currency, self.balance = candles, currency, balance
         self.trades, self.cancel = list(open_trades), cancel
+        self.stop_updates = []
 
     def request(self, method, url, timeout=None, params=None, json=None):
         self.calls.append((method, url))
@@ -64,6 +65,9 @@ class FakeOanda:
             rows.append({"complete": False, "time": "2099-01-01T00:00:00.000000000Z",
                          "mid": {"o": "9", "h": "9", "l": "9", "c": "9"}})  # still forming
             return Resp(200, {"candles": rows})
+        if path.endswith("/orders") and method == "PUT":
+            self.stop_updates.append((path, json))
+            return Resp(200, {"stopLossOrderTransaction": {"price": json["stopLoss"]["price"]}})
         if path.endswith("/orders") and method == "POST":
             self.orders.append(json)
             if self.cancel:
@@ -140,6 +144,43 @@ class TestOandaTrader(unittest.TestCase):
     def test_non_usd_account_refused(self):
         with self.assertRaises(RuntimeError):
             make(FakeOanda(self.candles, currency="EUR")).run_once()
+
+
+class TestBreakevenLive(unittest.TestCase):
+    def setUp(self):
+        self.candles, _ = eurusd_ending_on_signal()
+        since = self.candles.iloc[-10:]
+        self.open_time = since.index[0]
+        self.entry = float(since["low"].min())         # long trade: every later high is in profit
+        self.best = float(since["high"].max()) - self.entry
+
+    def trade(self, risk):
+        return {"id": "42", "instrument": "EUR_USD", "price": str(self.entry), "currentUnits": "1000",
+                "openTime": self.open_time.strftime("%Y-%m-%dT%H:%M:%S.000000000Z"),
+                "stopLossOrder": {"price": str(self.entry - risk)}}
+
+    def test_moves_stop_to_entry_after_1r(self):
+        fake = FakeOanda(self.candles, open_trades=[self.trade(self.best / 2)])
+        trader = make(fake)
+        trader.params = {**PARAMS, "breakeven_r": 1.0}
+        event = trader.run_once()[0]
+        self.assertEqual(event["action"], "breakeven")
+        path, body = fake.stop_updates[0]
+        self.assertTrue(path.endswith("/trades/42/orders"))
+        self.assertAlmostEqual(float(body["stopLoss"]["price"]), self.entry, places=5)
+        self.assertEqual(fake.orders, [])
+
+    def test_no_move_before_1r(self):
+        fake = FakeOanda(self.candles, open_trades=[self.trade(self.best * 2)])
+        trader = make(fake)
+        trader.params = {**PARAMS, "breakeven_r": 1.0}
+        self.assertEqual(trader.run_once()[0]["action"], "skip")
+        self.assertEqual(fake.stop_updates, [])
+
+    def test_no_move_without_breakeven_setting(self):
+        fake = FakeOanda(self.candles, open_trades=[self.trade(self.best / 2)])
+        self.assertEqual(make(fake).run_once()[0]["action"], "skip")
+        self.assertEqual(fake.stop_updates, [])
 
 
 class TestSafety(unittest.TestCase):

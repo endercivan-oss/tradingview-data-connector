@@ -29,8 +29,52 @@ def _fmt(s: dict) -> str:
 
 
 def _winner():
+    """The strategy to trade: the current version if the registry exists, else the search winner."""
+    from . import versions
+    reg = versions.load()
+    cur = versions.current(reg)
     with open(WINNER) as f:
-        return json.load(f)
+        w = json.load(f)
+    if cur and cur["strategy"] == w["strategy"]:
+        w["params"] = {**w["params"], **cur["change"]}
+        w["version"] = cur["id"]
+        w["approved"] = cur["result"]["approved"]
+        w["score"] = cur["result"]["score"]
+    return w
+
+
+def cmd_versions(args):
+    from . import versions
+    reg = versions.load()
+    if not reg["versions"]:
+        print("No versions yet. Run: python -m fxbot experiment --init")
+        return
+    for v in reg["versions"]:
+        r = v["result"]
+        mark = "*" if v["id"] == reg["current"] else " "
+        print(f"{mark} {v['id']:<4} {v['status']:<10} {r['score']}/8  WF {r['walk_forward_r']:+6.1f}R  "
+              f"PF {r['profit_factor']:.2f}  loss chance {r['mc_loss_prob']:.0%}  change {v['change'] or '-'}")
+        print(f"       hypothesis: {v['hypothesis']}")
+        if v.get("verdict"):
+            print(f"       verdict: {v['verdict']}")
+    print("\n* = current version. Approved for real money only at 8/8.")
+
+
+def cmd_experiment(args):
+    from . import versions
+    pairs = load_pairs(args.data, args.timeframe)
+    w = json.load(open(WINNER))
+    reg = versions.init(w["strategy"], pairs)
+    if args.init:
+        print(f"Registry ready; current version {reg['current']}.")
+        return
+    if not args.change or not args.hypothesis:
+        raise ValueError("--change and --hypothesis are required")
+    e = versions.experiment(json.loads(args.change), args.hypothesis, pairs)
+    print(f"{e['id']}: {e['status'].upper()} - {e['verdict']}")
+    r = e["result"]
+    print(f"  {r['score']}/8 checks, walk-forward {r['walk_forward_r']:+.1f}R, PF {r['profit_factor']:.2f}, "
+          f"chance of loss {r['mc_loss_prob']:.0%}")
 
 
 def cmd_search(args):
@@ -56,7 +100,7 @@ def cmd_backtest(args):
         params = {"stop_atr": 2.0, "rr": 2.0}
     df = load_csv(os.path.join(args.data, f"{args.pair.upper()}_{args.timeframe}.csv"))
     res = run_backtest(df, STRATEGIES[name](df, **params), args.pair, params["stop_atr"], params["rr"],
-                       risk_pct=args.risk)
+                       risk_pct=args.risk, breakeven_r=params.get("breakeven_r"))
     print(f"{name} on {args.pair.upper()} {args.timeframe}, {df.index[0]:%Y-%m-%d} to {df.index[-1]:%Y-%m-%d}")
     print(_fmt(res.stats()))
     if args.trades:
@@ -144,12 +188,9 @@ def cmd_trade(args):
     from .trader import Trader
     _load_env()
     w = _winner()
-    if os.path.exists(VALIDATION):
-        with open(VALIDATION) as f:
-            status = json.load(f).get(w["strategy"], {})
-        if not status.get("approved"):
-            print(f"WARNING: {w['strategy']} did not pass strict validation "
-                  f"({status.get('score', '?')}/8). Demo trading only; not fit for real money.")
+    if not w.get("approved"):
+        print(f"WARNING: {w['strategy']} {w.get('version', '')} has not passed strict validation "
+              f"({w.get('score', '?')}/8). Demo trading only; not fit for real money.")
     pairs = args.pairs.split(",") if args.pairs else sorted(load_pairs(args.data, args.timeframe))
     trader = Trader(OandaClient(), w["strategy"], w["params"], pairs, args.timeframe, args.risk,
                     dry_run=args.dry_run, journal=os.path.join(ROOT, "reports", "journal.csv"))
@@ -179,6 +220,11 @@ def main(argv=None) -> int:
     d.add_argument("--bars", type=int, default=5000)
     v = sub.add_parser("validate", help="strict tests: walk-forward, Monte Carlo, robustness")
     v.add_argument("--strategy", choices=sorted(STRATEGIES))
+    sub.add_parser("versions", help="list strategy versions and experiments")
+    x = sub.add_parser("experiment", help="test one change against the current version")
+    x.add_argument("--init", action="store_true", help="create v1 from the search winner")
+    x.add_argument("--change", help='JSON, e.g. \'{"breakeven_r": 1.0}\'')
+    x.add_argument("--hypothesis", help="why this change should help")
     sub.add_parser("account", help="show the OANDA demo account")
     t = sub.add_parser("trade", help="trade the best strategy on the OANDA demo account")
     t.add_argument("--pairs", help="comma-separated, default: all pairs in data/")
@@ -186,7 +232,8 @@ def main(argv=None) -> int:
     t.add_argument("--once", action="store_true", help="run one cycle and exit")
     args = p.parse_args(argv)
     handlers = {"search": cmd_search, "backtest": cmd_backtest, "signal": cmd_signal, "download": cmd_download,
-     "account": cmd_account, "trade": cmd_trade, "validate": cmd_validate}
+     "account": cmd_account, "trade": cmd_trade, "validate": cmd_validate,
+     "versions": cmd_versions, "experiment": cmd_experiment}
     try:
         handlers[args.cmd](args)
     except KeyboardInterrupt:

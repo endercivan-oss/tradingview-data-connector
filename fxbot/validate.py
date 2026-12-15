@@ -53,7 +53,10 @@ class Validation:
 
     @property
     def score(self) -> int:
-        return sum(c.passed for c in self.checks)
+        return int(sum(c.passed for c in self.checks))
+
+    def __post_init__(self):
+        self.params = {k: (v.item() if hasattr(v, "item") else v) for k, v in self.params.items()}
 
 
 def _all_trades(name, params, pairs, spread_mult=1.0) -> Dict[str, List[Trade]]:
@@ -85,7 +88,8 @@ def walk_forward(name: str, pairs: Dict[str, pd.DataFrame], train_bars=2000, tes
         test = [t for p, ts in runs[best].items() for t in _window(ts, bounds[p][1], bounds[p][2])]
         first = next(iter(bounds.values()))
         folds.append({"test_from": str(first[1].date()), "test_to": str(first[2].date()),
-                      "params": grid[best], "trades": len(test), "total_r": float(sum(t.r for t in test))})
+                      "params": grid[best], "trades": len(test), "total_r": float(sum(t.r for t in test)),
+                      "profitable": bool(sum(t.r for t in test) > 0)})
         oos_trades += test
         chosen.append(grid[best])
     return folds, sorted(oos_trades, key=lambda t: t.exit_time), chosen
@@ -115,14 +119,14 @@ def validate(name: str, pairs: Dict[str, pd.DataFrame], params: dict = None) -> 
     profitable = 0
     for p in PARAM_GRIDS[name]:
         profitable += sum(t.r for ts in _all_trades(name, p, pairs).values() for t in ts) > 0
-    grid_share = profitable / len(PARAM_GRIDS[name])
+    grid_share = float(profitable) / len(PARAM_GRIDS[name])
 
     stressed = [t for ts in _all_trades(name, params, pairs, spread_mult=2.0).values() for t in ts]
     cost = Result(sorted(stressed, key=lambda t: t.exit_time)).stats()
 
     good_folds = sum(f["total_r"] > 0 for f in folds)
     v = Validation(name, params, folds, oos, mc, grid_share, cost, trades=oos_trades)
-    v.checks = [
+    checks = [
         Check("Unseen trades", f"{oos['trades']} (need {MIN_TRADES}+)", oos["trades"] >= MIN_TRADES),
         Check("Walk-forward profit", f"{oos['total_r']:+.1f}R", oos["total_r"] > 0),
         Check("Profitable folds", f"{good_folds}/{len(folds)}", good_folds >= MIN_FOLD_SHARE * len(folds)),
@@ -133,6 +137,7 @@ def validate(name: str, pairs: Dict[str, pd.DataFrame], params: dict = None) -> 
         Check("Parameter stability", f"{grid_share:.0%} of settings profitable", grid_share >= MIN_GRID_SHARE),
         Check("2x spread", f"{cost['total_r']:+.1f}R", cost["total_r"] > 0),
     ]
+    v.checks = [Check(c.name, c.value, bool(c.passed)) for c in checks]
     return v
 
 

@@ -1,4 +1,788 @@
 {
   "trend_pullback": {
     "approved": false,
-    "score": 
+    "score": 3,
+    "params": {
+      "rr": 3.0,
+      "rsi_pull": 45,
+      "stop_atr": 2.0
+    },
+    "checks": [
+      {
+        "name": "Unseen trades",
+        "value": "206 (need 50+)",
+        "passed": true
+      },
+      {
+        "name": "Walk-forward profit",
+        "value": "+1.0R",
+        "passed": true
+      },
+      {
+        "name": "Profitable folds",
+        "value": "3/6",
+        "passed": true
+      },
+      {
+        "name": "Profit factor",
+        "value": "1.01 (need 1.1+)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo 95% drawdown",
+        "value": "39.5% (max 25%)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo chance of loss",
+        "value": "54%",
+        "passed": false
+      },
+      {
+        "name": "Parameter stability",
+        "value": "25% of settings profitable",
+        "passed": false
+      },
+      {
+        "name": "2x spread",
+        "value": "-6.3R",
+        "passed": false
+      }
+    ],
+    "folds": [
+      {
+        "test_from": "2025-06-03",
+        "test_to": "2025-09-24",
+        "params": {
+          "rsi_pull": 45,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 35,
+        "total_r": -11.000000000000046,
+        "profitable": false
+      },
+      {
+        "test_from": "2025-09-24",
+        "test_to": "2026-01-15",
+        "params": {
+          "rsi_pull": 45,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 43,
+        "total_r": 9.000000000000036,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-01-15",
+        "test_to": "2026-04-09",
+        "params": {
+          "rsi_pull": 45,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 36,
+        "total_r": -11.999999999999947,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-04-09",
+        "test_to": "2026-07-01",
+        "params": {
+          "rsi_pull": 40,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 25,
+        "total_r": 7.000000000000043,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-07-01",
+        "test_to": "2026-09-23",
+        "params": {
+          "rsi_pull": 40,
+          "stop_atr": 1.5,
+          "rr": 2.0
+        },
+        "trades": 33,
+        "total_r": -15.000000000000025,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-09-23",
+        "test_to": "2026-12-15",
+        "params": {
+          "rsi_pull": 45,
+          "stop_atr": 2.0,
+          "rr": 2.0
+        },
+        "trades": 34,
+        "total_r": 23.000000000000096,
+        "profitable": true
+      }
+    ],
+    "monte_carlo": {
+      "median_return": -2.5777231671486875,
+      "p5_return": -31.910750203145387,
+      "p95_dd": 39.54368820725859,
+      "loss_prob": 0.535
+    }
+  },
+  "ma_crossover": {
+    "approved": false,
+    "score": 1,
+    "params": {
+      "fast": 10,
+      "rr": 3.0,
+      "slow": 30,
+      "stop_atr": 1.5
+    },
+    "checks": [
+      {
+        "name": "Unseen trades",
+        "value": "185 (need 50+)",
+        "passed": true
+      },
+      {
+        "name": "Walk-forward profit",
+        "value": "-26.1R",
+        "passed": false
+      },
+      {
+        "name": "Profitable folds",
+        "value": "2/6",
+        "passed": false
+      },
+      {
+        "name": "Profit factor",
+        "value": "0.82 (need 1.1+)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo 95% drawdown",
+        "value": "49.3% (max 25%)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo chance of loss",
+        "value": "91%",
+        "passed": false
+      },
+      {
+        "name": "Parameter stability",
+        "value": "17% of settings profitable",
+        "passed": false
+      },
+      {
+        "name": "2x spread",
+        "value": "-17.5R",
+        "passed": false
+      }
+    ],
+    "folds": [
+      {
+        "test_from": "2025-06-03",
+        "test_to": "2025-09-24",
+        "params": {
+          "fast": 10,
+          "slow": 30,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 36,
+        "total_r": -4.388342563392757,
+        "profitable": false
+      },
+      {
+        "test_from": "2025-09-24",
+        "test_to": "2026-01-15",
+        "params": {
+          "fast": 20,
+          "slow": 50,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 19,
+        "total_r": 3.3261923807963063,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-01-15",
+        "test_to": "2026-04-09",
+        "params": {
+          "fast": 10,
+          "slow": 30,
+          "stop_atr": 2.0,
+          "rr": 2.0
+        },
+        "trades": 41,
+        "total_r": -7.999999999999997,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-04-09",
+        "test_to": "2026-07-01",
+        "params": {
+          "fast": 10,
+          "slow": 30,
+          "stop_atr": 2.0,
+          "rr": 2.0
+        },
+        "trades": 33,
+        "total_r": -8.999999999999842,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-07-01",
+        "test_to": "2026-09-23",
+        "params": {
+          "fast": 10,
+          "slow": 30,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 23,
+        "total_r": 0.9999999999999343,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-09-23",
+        "test_to": "2026-12-15",
+        "params": {
+          "fast": 10,
+          "slow": 30,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 33,
+        "total_r": -8.999999999999869,
+        "profitable": false
+      }
+    ],
+    "monte_carlo": {
+      "median_return": -24.115275756959704,
+      "p5_return": -45.823593482882316,
+      "p95_dd": 49.290434561775726,
+      "loss_prob": 0.9105
+    }
+  },
+  "donchian_breakout": {
+    "approved": false,
+    "score": 1,
+    "params": {
+      "lookback": 20,
+      "rr": 3.0,
+      "stop_atr": 2.0
+    },
+    "checks": [
+      {
+        "name": "Unseen trades",
+        "value": "405 (need 50+)",
+        "passed": true
+      },
+      {
+        "name": "Walk-forward profit",
+        "value": "-22.2R",
+        "passed": false
+      },
+      {
+        "name": "Profitable folds",
+        "value": "1/6",
+        "passed": false
+      },
+      {
+        "name": "Profit factor",
+        "value": "0.92 (need 1.1+)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo 95% drawdown",
+        "value": "58.4% (max 25%)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo chance of loss",
+        "value": "82%",
+        "passed": false
+      },
+      {
+        "name": "Parameter stability",
+        "value": "17% of settings profitable",
+        "passed": false
+      },
+      {
+        "name": "2x spread",
+        "value": "-12.2R",
+        "passed": false
+      }
+    ],
+    "folds": [
+      {
+        "test_from": "2025-06-03",
+        "test_to": "2025-09-24",
+        "params": {
+          "lookback": 20,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 51,
+        "total_r": -7.388342563393033,
+        "profitable": false
+      },
+      {
+        "test_from": "2025-09-24",
+        "test_to": "2026-01-15",
+        "params": {
+          "lookback": 20,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 48,
+        "total_r": -5.323195499525094,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-01-15",
+        "test_to": "2026-04-09",
+        "params": {
+          "lookback": 20,
+          "stop_atr": 2.0,
+          "rr": 1.5
+        },
+        "trades": 91,
+        "total_r": -0.9999999999999731,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-04-09",
+        "test_to": "2026-07-01",
+        "params": {
+          "lookback": 20,
+          "stop_atr": 1.5,
+          "rr": 1.5
+        },
+        "trades": 101,
+        "total_r": -18.499999999999968,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-07-01",
+        "test_to": "2026-09-23",
+        "params": {
+          "lookback": 20,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 80,
+        "total_r": -8.000000000000178,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-09-23",
+        "test_to": "2026-12-15",
+        "params": {
+          "lookback": 55,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 34,
+        "total_r": 18.000000000000007,
+        "profitable": true
+      }
+    ],
+    "monte_carlo": {
+      "median_return": -23.849842993824012,
+      "p5_return": -53.29955183008682,
+      "p95_dd": 58.40871719298116,
+      "loss_prob": 0.8195
+    }
+  },
+  "macd_trend": {
+    "approved": false,
+    "score": 5,
+    "params": {
+      "rr": 2.0,
+      "stop_atr": 2.0
+    },
+    "checks": [
+      {
+        "name": "Unseen trades",
+        "value": "153 (need 50+)",
+        "passed": true
+      },
+      {
+        "name": "Walk-forward profit",
+        "value": "+7.5R",
+        "passed": true
+      },
+      {
+        "name": "Profitable folds",
+        "value": "3/6",
+        "passed": true
+      },
+      {
+        "name": "Profit factor",
+        "value": "1.08 (need 1.1+)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo 95% drawdown",
+        "value": "28.6% (max 25%)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo chance of loss",
+        "value": "39%",
+        "passed": false
+      },
+      {
+        "name": "Parameter stability",
+        "value": "100% of settings profitable",
+        "passed": true
+      },
+      {
+        "name": "2x spread",
+        "value": "+17.0R",
+        "passed": true
+      }
+    ],
+    "folds": [
+      {
+        "test_from": "2025-06-03",
+        "test_to": "2025-09-24",
+        "params": {
+          "stop_atr": 2.0,
+          "rr": 2.0
+        },
+        "trades": 34,
+        "total_r": -7.009626454811254,
+        "profitable": false
+      },
+      {
+        "test_from": "2025-09-24",
+        "test_to": "2026-01-15",
+        "params": {
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 20,
+        "total_r": 7.9999999999999964,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-01-15",
+        "test_to": "2026-04-09",
+        "params": {
+          "stop_atr": 2.0,
+          "rr": 2.0
+        },
+        "trades": 30,
+        "total_r": -3.000000000000007,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-04-09",
+        "test_to": "2026-07-01",
+        "params": {
+          "stop_atr": 2.0,
+          "rr": 1.5
+        },
+        "trades": 26,
+        "total_r": -3.49999999999997,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-07-01",
+        "test_to": "2026-09-23",
+        "params": {
+          "stop_atr": 2.0,
+          "rr": 2.0
+        },
+        "trades": 20,
+        "total_r": 0.9999999999999556,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-09-23",
+        "test_to": "2026-12-15",
+        "params": {
+          "stop_atr": 2.0,
+          "rr": 1.5
+        },
+        "trades": 23,
+        "total_r": 11.999999999999881,
+        "profitable": true
+      }
+    ],
+    "monte_carlo": {
+      "median_return": 5.143335413562411,
+      "p5_return": -20.51487317982997,
+      "p95_dd": 28.63462371768124,
+      "loss_prob": 0.389
+    }
+  },
+  "bollinger_range": {
+    "approved": false,
+    "score": 3,
+    "params": {
+      "adx_max": 20,
+      "rr": 2.0,
+      "stop_atr": 1.5
+    },
+    "checks": [
+      {
+        "name": "Unseen trades",
+        "value": "141 (need 50+)",
+        "passed": true
+      },
+      {
+        "name": "Walk-forward profit",
+        "value": "-9.0R",
+        "passed": false
+      },
+      {
+        "name": "Profitable folds",
+        "value": "2/6",
+        "passed": false
+      },
+      {
+        "name": "Profit factor",
+        "value": "0.91 (need 1.1+)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo 95% drawdown",
+        "value": "37.8% (max 25%)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo chance of loss",
+        "value": "71%",
+        "passed": false
+      },
+      {
+        "name": "Parameter stability",
+        "value": "100% of settings profitable",
+        "passed": true
+      },
+      {
+        "name": "2x spread",
+        "value": "+26.0R",
+        "passed": true
+      }
+    ],
+    "folds": [
+      {
+        "test_from": "2025-06-03",
+        "test_to": "2025-09-24",
+        "params": {
+          "adx_max": 25,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 30,
+        "total_r": -5.9999999999999085,
+        "profitable": false
+      },
+      {
+        "test_from": "2025-09-24",
+        "test_to": "2026-01-15",
+        "params": {
+          "adx_max": 20,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 21,
+        "total_r": -4.99999999999993,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-01-15",
+        "test_to": "2026-04-09",
+        "params": {
+          "adx_max": 20,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 27,
+        "total_r": -14.999999999999963,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-04-09",
+        "test_to": "2026-07-01",
+        "params": {
+          "adx_max": 20,
+          "stop_atr": 1.5,
+          "rr": 2.0
+        },
+        "trades": 17,
+        "total_r": 12.999999999999982,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-07-01",
+        "test_to": "2026-09-23",
+        "params": {
+          "adx_max": 20,
+          "stop_atr": 1.5,
+          "rr": 2.0
+        },
+        "trades": 19,
+        "total_r": -1.0000000000000782,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-09-23",
+        "test_to": "2026-12-15",
+        "params": {
+          "adx_max": 25,
+          "stop_atr": 2.0,
+          "rr": 3.0
+        },
+        "trades": 27,
+        "total_r": 4.999999999999999,
+        "profitable": true
+      }
+    ],
+    "monte_carlo": {
+      "median_return": -10.642670351013845,
+      "p5_return": -33.305521234878356,
+      "p95_dd": 37.780094841618514,
+      "loss_prob": 0.7115
+    }
+  },
+  "rsi_reversal": {
+    "approved": false,
+    "score": 1,
+    "params": {
+      "low": 30,
+      "rr": 3.0,
+      "stop_atr": 1.5
+    },
+    "checks": [
+      {
+        "name": "Unseen trades",
+        "value": "277 (need 50+)",
+        "passed": true
+      },
+      {
+        "name": "Walk-forward profit",
+        "value": "-27.5R",
+        "passed": false
+      },
+      {
+        "name": "Profitable folds",
+        "value": "2/6",
+        "passed": false
+      },
+      {
+        "name": "Profit factor",
+        "value": "0.86 (need 1.1+)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo 95% drawdown",
+        "value": "56.0% (max 25%)",
+        "passed": false
+      },
+      {
+        "name": "Monte Carlo chance of loss",
+        "value": "88%",
+        "passed": false
+      },
+      {
+        "name": "Parameter stability",
+        "value": "0% of settings profitable",
+        "passed": false
+      },
+      {
+        "name": "2x spread",
+        "value": "-68.0R",
+        "passed": false
+      }
+    ],
+    "folds": [
+      {
+        "test_from": "2025-06-03",
+        "test_to": "2025-09-24",
+        "params": {
+          "low": 30,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 48,
+        "total_r": 27.999999999999943,
+        "profitable": true
+      },
+      {
+        "test_from": "2025-09-24",
+        "test_to": "2026-01-15",
+        "params": {
+          "low": 25,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 16,
+        "total_r": 12.00000000000005,
+        "profitable": true
+      },
+      {
+        "test_from": "2026-01-15",
+        "test_to": "2026-04-09",
+        "params": {
+          "low": 30,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 56,
+        "total_r": -19.999999999999854,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-04-09",
+        "test_to": "2026-07-01",
+        "params": {
+          "low": 30,
+          "stop_atr": 1.5,
+          "rr": 3.0
+        },
+        "trades": 51,
+        "total_r": -19.000000000000107,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-07-01",
+        "test_to": "2026-09-23",
+        "params": {
+          "low": 30,
+          "stop_atr": 2.0,
+          "rr": 1.5
+        },
+        "trades": 46,
+        "total_r": -10.999999999999915,
+        "profitable": false
+      },
+      {
+        "test_from": "2026-09-23",
+        "test_to": "2026-12-15",
+        "params": {
+          "low": 30,
+          "stop_atr": 2.0,
+          "rr": 1.5
+        },
+        "trades": 60,
+        "total_r": -17.499999999999876,
+        "profitable": false
+      }
+    ],
+    "monte_carlo": {
+      "median_return": -26.912294589699577,
+      "p5_return": -52.03794283414418,
+      "p95_dd": 55.9949868167271,
+      "loss_prob": 0.881
+    }
+  }
+}

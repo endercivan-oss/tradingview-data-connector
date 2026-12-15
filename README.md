@@ -39,11 +39,38 @@ trades win, losing streaks of 6–8 trades are normal, and on the unseen data
 AUDUSD and USDJPY lost slightly while EURUSD and GBPUSD made the profit.
 **Past results do not guarantee future profit.**
 
+## Strict validation (walk-forward, Monte Carlo, robustness)
+
+`python -m fxbot validate` runs every strategy through eight checks. Walk-forward
+re-tunes on the previous ~1 year and trades the next ~3 months, six times over;
+only those unseen trades count. Monte Carlo resamples them 2,000 times.
+
+| Strategy | Checks passed | Walk-forward | Monte Carlo: chance of loss |
+|---|---|---|---|
+| MACD + 200 EMA | **5/8** | +7.5R, 3/6 periods profitable | 39% |
+| Trend pullback | 3/8 | +1.0R | 54% |
+| Bollinger range | 3/8 | -9.0R | 71% |
+| MA crossover | 1/8 | -26.1R | 91% |
+| Donchian breakout | 1/8 | -22.2R | 82% |
+| RSI reversal | 1/8 | -27.5R | 88% |
+
+**No strategy is approved yet.** MACD trend is the best: profitable over the
+walk-forward, profitable on every parameter setting and with double the spread.
+But its profit factor (1.08) and 39% chance of a losing period are too weak for
+real money. The trade command warns about this; demo trading is still useful
+for learning.
+
+Trade memory (`reports/trade_memory_<strategy>.csv`) records each trade's
+MAE/MFE: how far it moved against and for us. For MACD trend, **31% of losing
+trades were at least +1R in profit before turning into a loss.** That is the
+first lead for improving it.
+
 ## Use
 
 ```bash
 pip install -r requirements.txt
 python -m fxbot search                    # re-run the strategy search
+python -m fxbot validate                  # strict tests + trade memory
 python -m fxbot backtest --pair EURUSD --trades trades.csv
 python -m fxbot signal --balance 10000    # trade now? entry, stop, target, lot size
 python -m fxbot download --pair EURUSD    # refresh candles (TWELVE_DATA_API_KEY in .env)

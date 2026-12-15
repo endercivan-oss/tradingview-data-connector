@@ -32,7 +32,8 @@ experiment worked or not.
 3. Pick **one** hypothesis that the evidence supports. Write it as
    "Observation from the brief → change → expected effect". Prefer, in order:
    - a lever from the brief's list (no code needed);
-   - a small, general idea from BabyPips-style trading education (for example
+   - an idea from `research/BABYPIPS.md` (start with its ranked list), or
+     another small, general idea from BabyPips-style trading education (for example
      a session or volatility filter) that needs a new lever. Add it as an
      optional setting whose default keeps today's behaviour, with tests, in
      the backtest **and** the live trader so the two stay identical.

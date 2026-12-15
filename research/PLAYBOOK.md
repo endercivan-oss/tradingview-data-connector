@@ -24,7 +24,29 @@ experiment worked or not.
    request against `claude/great-mccarthy-qecroi`. Never merge it yourself and
    never push to `main`.
 
-## Steps
+## When there is no current version
+
+Since the 2026-12-15 data fix, no strategy passes validation, and
+`fxbot/versions.json` doesn't exist. Until one passes 8/8, the weekly job is
+to **find a base strategy**, not to tune one:
+
+1. Read the latest entries in `research/LOG.md` and their "Next ideas".
+2. Before running anything, write a plan file
+   `research/PLAN-<date>.md` that states:
+   - each experiment
+   - its exact value
+   - why it is expected to work
+   - **at most 3 experiments**
+3. Run the experiments with `fxbot.validate.validate(name, pairs, extra=...)`,
+   or add data/pairs first if that is the plan. Save the results to
+   `research/results-<date>.json`.
+4. Log every result in `research/LOG.md`.
+5. If one reaches 8/8, start the registry from it with
+   `python -m fxbot experiment --init`, after updating `fxbot/winner.json`
+   via `python -m fxbot search`. Say clearly that it was 1 of N tests, so it
+   still needs at least a month on the demo before any real money.
+
+## Steps (when a current version exists)
 
 1. `pip install -q -r requirements.txt` if pandas is missing.
 2. `python -m fxbot research-brief` and read it all: the failing checks, the

@@ -156,7 +156,8 @@ class TestValidation(unittest.TestCase):
         from fxbot.validate import walk_forward
         pairs = load_pairs(DATA)
         folds, trades, _ = walk_forward("macd_trend", pairs)
-        self.assertEqual(len(folds), 6)
+        n = min(len(df) for df in pairs.values())
+        self.assertEqual(len(folds), (n - 2000) // 500)
         for p, df in pairs.items():
             first_test = df.index[2000]
             self.assertTrue(all(t.entry_time >= first_test for t in trades if t.pair == p))
@@ -224,6 +225,27 @@ class TestBreakevenAndVersions(unittest.TestCase):
                 versions.experiment({"breakeven_r": 1.0}, "again", pairs, path)
 
 
+class TestDataCleaning(unittest.TestCase):
+    def test_drops_weekend_candles(self):
+        from fxbot.data import drop_closed_market
+        idx = pd.date_range("2026-12-11 16:00", "2026-12-14 04:00", freq="4h")  # Fri 16:00 .. Mon 04:00 UTC
+        df = pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0}, index=idx)
+        kept = drop_closed_market(df).index
+        self.assertIn(pd.Timestamp("2026-12-11 20:00"), kept)   # Friday's last candle
+        self.assertIn(pd.Timestamp("2026-12-13 20:00"), kept)   # Sunday's open
+        self.assertFalse((kept.dayofweek == 5).any())
+        self.assertNotIn(pd.Timestamp("2026-12-13 16:00"), kept)
+
+    def test_repo_data_is_utc_and_has_no_closed_market_candles(self):
+        import os
+        from fxbot.backtest import load_csv
+        from fxbot.data import drop_closed_market
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for pair in ("EURUSD", "GBPUSD", "USDJPY", "AUDUSD"):
+            df = load_csv(os.path.join(root, "data", f"{pair}_4h.csv"))
+            self.assertEqual(len(drop_closed_market(df)), len(df), pair)
+
+
 class TestAdxFilter(unittest.TestCase):
     def test_adx_min_only_removes_signals(self):
         import os
@@ -241,6 +263,29 @@ class TestAdxFilter(unittest.TestCase):
         self.assertLess((filtered != 0).sum(), (plain != 0).sum())
 
 
+class TestChop(unittest.TestCase):
+    def test_trend_is_low_range_is_high(self):
+        from fxbot.indicators import chop
+        n = 60
+        up = candles([(1 + i * 0.001, 1 + i * 0.001 + 0.0005, 1 + i * 0.001 - 0.0005, 1 + i * 0.001 + 0.0004)
+                      for i in range(n)])
+        zig = candles([(1.0, 1.001, 0.999, 1.0008 if i % 2 else 0.9992) for i in range(n)])
+        self.assertLess(chop(up).iloc[-1], 38.2)
+        self.assertGreater(chop(zig).iloc[-1], 61.8)
+
+    def test_chop_min_filters_signals(self):
+        import os
+        from fxbot.backtest import load_csv
+        from fxbot.indicators import chop
+        from fxbot.strategies import STRATEGIES
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        df = load_csv(os.path.join(root, "data", "EURUSD_4h.csv"))
+        plain = STRATEGIES["rsi_reversal"](df)
+        f = STRATEGIES["rsi_reversal"](df, chop_min=61.8)
+        self.assertTrue((chop(df)[f != 0] >= 61.8).all())
+        self.assertTrue(((f == plain) | (f == 0)).all())
+
+
 class TestResearchBrief(unittest.TestCase):
     def test_brief_lists_version_memory_and_levers(self):
         import os
@@ -248,7 +293,8 @@ class TestResearchBrief(unittest.TestCase):
         from fxbot.research import LEVERS, brief
         from fxbot.search import load_pairs
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        text = brief(load_pairs(os.path.join(root, "data"), "4h"), versions.load())
+        reg = versions.load(os.path.join(root, "research", "versions-before-data-fix.json"))
+        text = brief(load_pairs(os.path.join(root, "data"), "4h"), reg)
         self.assertIn("Current version:", text)
         self.assertIn("Trade memory", text)
         for lever in LEVERS:

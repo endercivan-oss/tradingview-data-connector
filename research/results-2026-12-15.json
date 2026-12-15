@@ -1,0 +1,217 @@
+{
+  "E1": {
+    "strategy": "macd_trend",
+    "change": {
+      "adx_min": 25
+    },
+    "before": {
+      "score": 2,
+      "wf_r": -3.0
+    },
+    "score": 2,
+    "params": {
+      "adx_min": 25,
+      "rr": 3.0,
+      "stop_atr": 2.0
+    },
+    "wf_r": -4.0,
+    "trades": 31,
+    "pf": 0.83,
+    "loss": 0.71,
+    "dd95": 18.3,
+    "folds": [
+      -2.0,
+      9.0,
+      -9.0,
+      -2.0
+    ],
+    "failed": [
+      "Unseen trades: 31 (need 50+)",
+      "Walk-forward profit: -4.0R",
+      "Profitable folds: 1/4",
+      "Profit factor: 0.83 (need 1.1+)",
+      "Monte Carlo chance of loss: 71%",
+      "Parameter stability: 33% of settings profitable"
+    ]
+  },
+  "E2": {
+    "strategy": "ma_crossover",
+    "change": {
+      "adx_min": 25
+    },
+    "before": {
+      "score": 3,
+      "wf_r": -18.1
+    },
+    "score": 5,
+    "params": {
+      "adx_min": 25,
+      "fast": 20,
+      "rr": 3.0,
+      "slow": 50,
+      "stop_atr": 2.0
+    },
+    "wf_r": 4.3,
+    "trades": 22,
+    "pf": 1.26,
+    "loss": 0.37,
+    "dd95": 13.6,
+    "folds": [
+      4.0,
+      1.3,
+      -5.0,
+      4.0
+    ],
+    "failed": [
+      "Unseen trades: 22 (need 50+)",
+      "Monte Carlo chance of loss: 37%",
+      "Parameter stability: 50% of settings profitable"
+    ]
+  },
+  "E3": {
+    "strategy": "trend_pullback",
+    "change": {
+      "adx_min": 25
+    },
+    "before": {
+      "score": 2,
+      "wf_r": -22.0
+    },
+    "score": 1,
+    "params": {
+      "adx_min": 25,
+      "rr": 2.0,
+      "rsi_pull": 40,
+      "stop_atr": 2.0
+    },
+    "wf_r": -10.0,
+    "trades": 66,
+    "pf": 0.79,
+    "loss": 0.81,
+    "dd95": 27.0,
+    "folds": [
+      -6.0,
+      7.0,
+      -6.0,
+      -5.0
+    ],
+    "failed": [
+      "Walk-forward profit: -10.0R",
+      "Profitable folds: 1/4",
+      "Profit factor: 0.79 (need 1.1+)",
+      "Monte Carlo 95% drawdown: 27.0% (max 25%)",
+      "Monte Carlo chance of loss: 81%",
+      "Parameter stability: 17% of settings profitable",
+      "2x spread: -2.0R"
+    ]
+  },
+  "E4": {
+    "strategy": "donchian_breakout",
+    "change": {
+      "adx_min": 25
+    },
+    "before": {
+      "score": 1,
+      "wf_r": -19.4
+    },
+    "score": 1,
+    "params": {
+      "adx_min": 25,
+      "lookback": 20,
+      "rr": 3.0,
+      "stop_atr": 2.0
+    },
+    "wf_r": -30.6,
+    "trades": 165,
+    "pf": 0.74,
+    "loss": 0.97,
+    "dd95": 47.4,
+    "folds": [
+      -5.0,
+      -21.3,
+      -6.3,
+      2.0
+    ],
+    "failed": [
+      "Walk-forward profit: -30.6R",
+      "Profitable folds: 1/4",
+      "Profit factor: 0.74 (need 1.1+)",
+      "Monte Carlo 95% drawdown: 47.4% (max 25%)",
+      "Monte Carlo chance of loss: 97%",
+      "Parameter stability: 0% of settings profitable",
+      "2x spread: -28.4R"
+    ]
+  },
+  "E5": {
+    "strategy": "rsi_reversal",
+    "change": {
+      "chop_min": 61.8
+    },
+    "before": {
+      "score": 5,
+      "wf_r": 34.0
+    },
+    "score": 2,
+    "params": {
+      "chop_min": 61.8,
+      "low": 30,
+      "rr": 2.0,
+      "stop_atr": 2.0
+    },
+    "wf_r": -2.0,
+    "trades": 5,
+    "pf": 0.5,
+    "loss": 0.73,
+    "dd95": 4.9,
+    "folds": [
+      0.0,
+      -1.0,
+      -1.0,
+      0.0
+    ],
+    "failed": [
+      "Unseen trades: 5 (need 50+)",
+      "Walk-forward profit: -2.0R",
+      "Profitable folds: 1/4",
+      "Profit factor: 0.50 (need 1.1+)",
+      "Monte Carlo chance of loss: 73%",
+      "Parameter stability: 25% of settings profitable"
+    ]
+  },
+  "E6": {
+    "strategy": "bollinger_range",
+    "change": {
+      "chop_min": 61.8
+    },
+    "before": {
+      "score": 3,
+      "wf_r": -11.0
+    },
+    "score": 2,
+    "params": {
+      "adx_max": 20,
+      "chop_min": 61.8,
+      "rr": 1.5,
+      "stop_atr": 1.5
+    },
+    "wf_r": 0.0,
+    "trades": 0,
+    "pf": 0.0,
+    "loss": 1.0,
+    "dd95": 0.0,
+    "folds": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "failed": [
+      "Unseen trades: 0 (need 50+)",
+      "Walk-forward profit: +0.0R",
+      "Profitable folds: 0/4",
+      "Profit factor: 0.00 (need 1.1+)",
+      "Monte Carlo chance of loss: 100%",
+      "Parameter stability: 8% of settings profitable"
+    ]
+  }
+}

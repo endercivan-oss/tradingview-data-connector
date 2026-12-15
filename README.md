@@ -80,6 +80,11 @@ with their numbers so they aren't retried.
 | **v2** | **move stop to entry once +1R in profit** | **7/8** | **+10.0R** | **1.14** | **30%** | **current** |
 | v3 | v2 + only trade when ADX(14) ≥ 25 (BabyPips) | 8/8 | +9.0R | 1.37 | 18% | rejected: less total R |
 
+**2026-12-15: these results are void.** The price data had a timezone bug
+and fake weekend candles; see `research/LOG.md`. On clean data no strategy
+passes validation (best: rsi_reversal 5/8; macd_trend 2/8). Six regime-filter
+experiments also failed. The bot has **no approved strategy**: demo only.
+
 v2's hypothesis came from trade memory: 31% of v1's losing trades had been +1R
 in profit first. Caveat: that lead was found in the same history the
 validation uses, so the demo account is v2's real test. v2 still isn't approved

@@ -53,6 +53,14 @@ def adx(df: pd.DataFrame, n: int = 14) -> pd.Series:
     return dx.ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
 
 
+def chop(df: pd.DataFrame, n: int = 14) -> pd.Series:
+    """Choppiness Index (0-100): above 61.8 = choppy/ranging, below 38.2 = trending."""
+    prev = df["close"].shift()
+    tr = pd.concat([df["high"] - df["low"], (df["high"] - prev).abs(), (df["low"] - prev).abs()], axis=1).max(axis=1)
+    span = df["high"].rolling(n).max() - df["low"].rolling(n).min()
+    return 100 * np.log10(tr.rolling(n).sum() / span.replace(0, np.nan)) / np.log10(n)
+
+
 def crossed_above(a: pd.Series, b) -> pd.Series:
     b_prev = b.shift() if isinstance(b, pd.Series) else b
     return (a > b) & (a.shift() <= b_prev)

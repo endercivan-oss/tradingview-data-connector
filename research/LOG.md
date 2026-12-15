@@ -54,3 +54,60 @@ One entry per weekly experiment. Newest at the bottom.
   or CHOP > 61.8 as the regime test, to keep more trades.
 - **Owner's decision (2026-12-15):** the gate stays as it is: total
   walk-forward R must improve. Research sessions must not propose changing it.
+
+## 2026-12-15: data fix (all earlier results void)
+
+- **Bug found:** the CSVs in `data/` were in Sydney time, not UTC. Since
+  January 2026 they also contained 535 fake weekend candles, printed while the
+  market was closed (half the normal range). The last candle was still
+  forming when the file was saved.
+- **Fix:**
+  - timestamps converted to UTC
+  - closed-market candles removed (`data.drop_closed_market`, also applied to
+    future downloads)
+  - the forming candle dropped
+  - Each pair now has ~4,464 candles, so the walk-forward has 4 periods
+    instead of 6; the rule (2000 train / 500 test) is unchanged.
+- **Effect:** on clean data **no strategy passes**.
+
+  | Strategy | Checks | Walk-forward |
+  |---|---|---|
+  | macd_trend (the "winner" so far) | 2/8 | -3.0R |
+  | rsi_reversal (best) | 5/8 | +34.0R |
+  | bollinger_range | 3/8 | -11.0R |
+  | ma_crossover | 3/8 | -18.1R |
+  | trend_pullback | 2/8 | -22.0R |
+  | donchian_breakout | 1/8 | -19.4R |
+
+  rsi_reversal is fragile: it loses with 2× spread, only 17% of its settings
+  are profitable, and +28R of it comes from one period. v1–v3 were measured
+  on bad data; they are archived in `research/versions-before-data-fix.json`.
+
+## 2026-12-15: regime filters, six pre-registered experiments
+
+Plan written before running: `research/PLAN-2026-12-15.md`. Results are in
+`research/results-2026-12-15.json`.
+
+| # | Strategy + filter | Before | After | Walk-forward | Trades | PF | Result |
+|---|---|---|---|---|---|---|---|
+| E1 | macd_trend + ADX ≥ 25 | 2/8 | 2/8 | -4.0R | 31 | 0.83 | fail |
+| E2 | ma_crossover + ADX ≥ 25 | 3/8 | 5/8 | +4.3R | 22 | 1.26 | fail (too few trades) |
+| E3 | trend_pullback + ADX ≥ 25 | 2/8 | 1/8 | -10.0R | 66 | 0.79 | fail |
+| E4 | donchian_breakout + ADX ≥ 25 | 1/8 | 1/8 | -30.6R | 165 | 0.74 | fail |
+| E5 | rsi_reversal + CHOP ≥ 61.8 | 5/8 | 2/8 | -2.0R | 5 | 0.50 | fail |
+| E6 | bollinger_range + CHOP ≥ 61.8 | 3/8 | 2/8 | 0.0R | 0 | 0 | fail |
+
+- **Learned:**
+  - On clean 4h data for 4 majors (2024–2026), none of the simple
+    textbook strategies beats costs, with or without a regime filter.
+  - The ADX filter helps the MA crossover's quality but leaves too few
+    trades to judge.
+  - Measuring CHOP on the signal candle doesn't suit reversal entries:
+    oversold/overbought candles come right after directional moves, so
+    CHOP is low there.
+- **Next ideas:**
+  - more data per test, either a longer history or more pairs (EURJPY,
+    GBPJPY, USDCAD, NZDUSD), so filtered strategies keep 50+ trades
+  - measure the regime on a higher timeframe (daily ADX/CHOP) instead of
+    on the signal candle
+  - the daily timeframe itself

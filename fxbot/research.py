@@ -20,6 +20,8 @@ LEVERS = {
     "stop_atr": "stop distance in ATRs; fixes it instead of letting walk-forward choose 1.5 or 2.0",
     "rr": "target as a multiple of the stop; fixes it instead of letting walk-forward choose 1.5/2/3",
     "adx_min": "only take signals when ADX(14) is at least this (e.g. 20, 25): skip ranging markets",
+    "chop_min": "only take signals when Choppiness(14) is at least this (61.8 = ranging): for range strategies",
+    "chop_max": "only take signals when Choppiness(14) is at most this (38.2 = trending): for trend strategies",
     "trend": "macd_trend only: EMA length of the trend filter (default 200)",
 }
 

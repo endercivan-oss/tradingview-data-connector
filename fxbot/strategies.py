@@ -72,13 +72,24 @@ def with_filters(fn: Callable[..., pd.Series]) -> Callable[..., pd.Series]:
     - ``adx_min``: keep a signal only if ADX(14) on its candle is at least this
       value, i.e. the market is trending (BabyPips: ADX under 20 = range,
       over 25 = trend; trend tools lose in ranges).
+    - ``chop_min`` / ``chop_max``: keep a signal only if the Choppiness Index(14)
+      is at least / at most this value (BabyPips: above 61.8 = choppy range,
+      below 38.2 = trend). Range strategies use ``chop_min``.
     """
     @functools.wraps(fn)
-    def run(df, adx_min: Optional[float] = None, **params):
+    def run(df, adx_min: Optional[float] = None, chop_min: Optional[float] = None,
+            chop_max: Optional[float] = None, **params):
         sig = fn(df, **params)
+        keep = pd.Series(True, index=df.index)
         if adx_min is not None:
-            sig = sig.where(ind.adx(df) >= adx_min, 0).astype(int)
-        return sig
+            keep &= ind.adx(df) >= adx_min
+        if chop_min is not None or chop_max is not None:
+            c = ind.chop(df)
+            if chop_min is not None:
+                keep &= c >= chop_min
+            if chop_max is not None:
+                keep &= c <= chop_max
+        return sig.where(keep, 0).astype(int)
     return run
 
 

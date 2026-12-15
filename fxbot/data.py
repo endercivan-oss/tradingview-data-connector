@@ -21,7 +21,27 @@ def parse_response(body: dict) -> pd.DataFrame:
     df = pd.DataFrame(body["values"]).rename(columns={"datetime": "timestamp"})
     df["timestamp"] = pd.to_datetime(df["timestamp"])
     df = df.set_index("timestamp").sort_index()
-    return df[["open", "high", "low", "close"]].astype(float)
+    return drop_closed_market(df[["open", "high", "low", "close"]].astype(float))
+
+
+def drop_closed_market(df: pd.DataFrame) -> pd.DataFrame:
+    """Remove candles from when the forex market is closed (index in UTC).
+
+    The market closes on Friday around 21:00-22:00 UTC and reopens on Sunday
+    around 21:00-22:00 UTC. Some data feeds still print flat quotes in between;
+    they would distort ATR, MACD and the backtest, so they are dropped.
+    """
+    t = df.index
+    closed = (t.dayofweek == 5) | ((t.dayofweek == 6) & (t.hour < 20)) | ((t.dayofweek == 4) & (t.hour >= 22))
+    return df[~closed]
+
+
+def to_utc(df: pd.DataFrame, source_tz: str) -> pd.DataFrame:
+    """Convert a naive local-time index to naive UTC."""
+    out = df.copy()
+    out.index = out.index.tz_localize(source_tz).tz_convert("UTC").tz_localize(None)
+    out.index.name = "timestamp"
+    return out
 
 
 def download(pair: str, timeframe: str = "4h", bars: int = 5000, api_key: Optional[str] = None,

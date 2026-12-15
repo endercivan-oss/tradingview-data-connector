@@ -39,6 +39,10 @@ class Trade:
     exit: Optional[float] = None
     reason: str = ""
     r: float = 0.0
+    pair: str = ""
+    mae_r: float = 0.0  # furthest the trade went against us, in R
+    mfe_r: float = 0.0  # furthest the trade went in our favour, in R
+    bars_held: int = 0
 
 
 @dataclass
@@ -84,40 +88,48 @@ def run_backtest(df: pd.DataFrame, signals: pd.Series, pair: str, stop_atr: floa
     result = Result(risk_pct=risk_pct)
     pos: Optional[Trade] = None
     risk = 0.0
+    entry_i = 0
+
+    def step(i: int) -> bool:
+        """Process bar i for the open position. Returns True if it closed."""
+        nonlocal pos
+        d = pos.direction
+        adverse = (pos.entry - l[i]) if d == 1 else (h[i] - pos.entry)
+        favour = (h[i] - pos.entry) if d == 1 else (pos.entry - l[i])
+        gap_stop = i > entry_i and ((d == 1 and o[i] <= pos.stop) or (d == -1 and o[i] >= pos.stop))
+        if gap_stop:
+            exit_px, reason = o[i], "stop (gap)"
+        elif adverse >= risk:
+            exit_px, reason = pos.stop, "stop"
+        elif favour >= rr * risk:
+            exit_px, reason = pos.target, "target"
+        else:
+            pos.mae_r = max(pos.mae_r, adverse / risk)
+            pos.mfe_r = max(pos.mfe_r, favour / risk)
+            return False
+        pos.r = d * (exit_px - pos.entry) / risk
+        if pos.r < 0:  # stopped: the stop (or gap) is the worst point; ignore the bar's other side
+            pos.mae_r = max(pos.mae_r, -pos.r)
+        else:          # target: the stop was not touched, so the bar's adverse side counts
+            pos.mae_r = max(pos.mae_r, adverse / risk)
+            pos.mfe_r = max(pos.mfe_r, pos.r)
+        pos.exit, pos.exit_time, pos.reason = exit_px, times[i], reason
+        pos.bars_held = i - entry_i + 1
+        result.trades.append(pos)
+        pos = None
+        return True
 
     for i in range(len(df)):
         if pos is not None:
-            d = pos.direction
-            exit_px = reason = None
-            if d == 1 and o[i] <= pos.stop:
-                exit_px, reason = o[i], "stop (gap)"
-            elif d == -1 and o[i] >= pos.stop:
-                exit_px, reason = o[i], "stop (gap)"
-            elif (d == 1 and l[i] <= pos.stop) or (d == -1 and h[i] >= pos.stop):
-                exit_px, reason = pos.stop, "stop"
-            elif (d == 1 and h[i] >= pos.target) or (d == -1 and l[i] <= pos.target):
-                exit_px, reason = pos.target, "target"
-            if exit_px is not None:
-                pos.exit, pos.exit_time, pos.reason = exit_px, times[i], reason
-                pos.r = d * (exit_px - pos.entry) / risk
-                result.trades.append(pos)
-                pos = None
-
+            step(i)
         # Enter at this bar's open on the previous bar's signal.
         if pos is None and i > 0 and sig[i - 1] != 0 and not np.isnan(a[i - 1]):
             d = int(sig[i - 1])
             entry = o[i] + d * spread
             risk = stop_atr * a[i - 1]
-            pos = Trade(d, times[i], entry, entry - d * risk, entry + d * rr * risk)
-            # The entry bar itself can hit the stop or target.
-            if (d == 1 and l[i] <= pos.stop) or (d == -1 and h[i] >= pos.stop):
-                pos.exit, pos.exit_time, pos.reason, pos.r = pos.stop, times[i], "stop", -1.0
-                result.trades.append(pos)
-                pos = None
-            elif (d == 1 and h[i] >= pos.target) or (d == -1 and l[i] <= pos.target):
-                pos.exit, pos.exit_time, pos.reason, pos.r = pos.target, times[i], "target", rr
-                result.trades.append(pos)
-                pos = None
+            pos = Trade(d, times[i], entry, entry - d * risk, entry + d * rr * risk, pair=pair.upper())
+            entry_i = i
+            step(i)  # the entry bar itself can hit the stop or target
     return result
 
 

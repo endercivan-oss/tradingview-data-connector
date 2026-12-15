@@ -127,3 +127,44 @@ class TestData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestValidation(unittest.TestCase):
+    def test_trade_memory_target_and_stop(self):
+        from fxbot.backtest import run_backtest
+        win_rows = flat(20) + [(1.0, 1.001, 0.9995, 1.0), (1.0, 1.01, 0.999, 1.009)]
+        df = candles(win_rows)
+        sig = pd.Series(0, index=df.index); sig.iloc[19] = 1
+        t = run_backtest(df, sig, "EURUSD", 1.0, 2.0, spread_pips=0).trades[0]
+        self.assertAlmostEqual(t.mfe_r, 2.0)
+        self.assertAlmostEqual(t.mae_r, 0.5)  # low of 0.999 is 0.001 below entry; risk 0.002
+        self.assertEqual(t.bars_held, 2)
+        lose_rows = flat(20) + [(1.0, 1.0016, 0.9995, 1.0), (1.0, 1.001, 0.99, 0.99)]
+        df = candles(lose_rows)
+        t = run_backtest(df, sig.reindex(df.index).fillna(0), "EURUSD", 1.0, 2.0, spread_pips=0).trades[0]
+        self.assertAlmostEqual(t.mae_r, 1.0)
+        self.assertAlmostEqual(t.mfe_r, 0.8)
+
+    def test_monte_carlo(self):
+        from fxbot.validate import monte_carlo
+        always_win = monte_carlo(np.array([1.0] * 50))
+        self.assertEqual(always_win["loss_prob"], 0.0)
+        self.assertAlmostEqual(always_win["p95_dd"], 0.0)
+        always_lose = monte_carlo(np.array([-1.0] * 50))
+        self.assertEqual(always_lose["loss_prob"], 1.0)
+        self.assertGreater(always_lose["p95_dd"], 39)
+
+    def test_walk_forward_uses_only_unseen_trades(self):
+        from fxbot.validate import walk_forward
+        pairs = load_pairs(DATA)
+        folds, trades, _ = walk_forward("macd_trend", pairs)
+        self.assertEqual(len(folds), 6)
+        for p, df in pairs.items():
+            first_test = df.index[2000]
+            self.assertTrue(all(t.entry_time >= first_test for t in trades if t.pair == p))
+
+    def test_validate_reports_all_checks(self):
+        from fxbot.validate import validate
+        v = validate("macd_trend", load_pairs(DATA))
+        self.assertEqual(len(v.checks), 8)
+        self.assertEqual(v.approved, all(c.passed for c in v.checks))

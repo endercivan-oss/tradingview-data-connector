@@ -108,11 +108,48 @@ def cmd_account(args):
         print(f"  {t['instrument']} {t['currentUnits']} units @ {t['price']}  P/L {t.get('unrealizedPL')}")
 
 
+VALIDATION = os.path.join(ROOT, "fxbot", "validation.json")
+
+
+def cmd_validate(args):
+    from .validate import memory_insights, trade_memory, validate
+    pairs = load_pairs(args.data, args.timeframe)
+    names = [args.strategy] if args.strategy else list(STRATEGIES)
+    summary = {}
+    for name in names:
+        v = validate(name, pairs)
+        print(f"\n{name}: {'APPROVED' if v.approved else 'rejected'} ({v.score}/{len(v.checks)} checks)  {v.params}")
+        for c in v.checks:
+            print(f"  {'PASS' if c.passed else 'FAIL'}  {c.name}: {c.value}")
+        print("  walk-forward folds: " + ", ".join(f"{f['test_from']}..{f['test_to']} {f['total_r']:+.1f}R"
+                                                    for f in v.folds))
+        mc = v.monte_carlo
+        print(f"  Monte Carlo: median {mc['median_return']:+.1f}%, worst 5% {mc['p5_return']:+.1f}%")
+        for line in memory_insights(v.trades):
+            print(f"  * {line}")
+        os.makedirs(os.path.join(ROOT, "reports"), exist_ok=True)
+        trade_memory(v.trades).to_csv(os.path.join(ROOT, "reports", f"trade_memory_{name}.csv"), index=False)
+        summary[name] = {"approved": v.approved, "score": v.score, "params": v.params,
+                         "checks": [c.__dict__ for c in v.checks], "folds": v.folds, "monte_carlo": mc}
+    if not args.strategy:
+        with open(VALIDATION, "w") as f:
+            json.dump(summary, f, indent=2)
+        approved = [n for n, s in summary.items() if s["approved"]]
+        print(f"\nApproved: {', '.join(approved) or 'none'}. Saved to {os.path.relpath(VALIDATION)}; "
+              f"trade memory in reports/.")
+
+
 def cmd_trade(args):
     from .oanda import OandaClient
     from .trader import Trader
     _load_env()
     w = _winner()
+    if os.path.exists(VALIDATION):
+        with open(VALIDATION) as f:
+            status = json.load(f).get(w["strategy"], {})
+        if not status.get("approved"):
+            print(f"WARNING: {w['strategy']} did not pass strict validation "
+                  f"({status.get('score', '?')}/8). Demo trading only; not fit for real money.")
     pairs = args.pairs.split(",") if args.pairs else sorted(load_pairs(args.data, args.timeframe))
     trader = Trader(OandaClient(), w["strategy"], w["params"], pairs, args.timeframe, args.risk,
                     dry_run=args.dry_run, journal=os.path.join(ROOT, "reports", "journal.csv"))
@@ -140,6 +177,8 @@ def main(argv=None) -> int:
     d = sub.add_parser("download", help="download fresh candles from Twelve Data")
     d.add_argument("--pair", required=True)
     d.add_argument("--bars", type=int, default=5000)
+    v = sub.add_parser("validate", help="strict tests: walk-forward, Monte Carlo, robustness")
+    v.add_argument("--strategy", choices=sorted(STRATEGIES))
     sub.add_parser("account", help="show the OANDA demo account")
     t = sub.add_parser("trade", help="trade the best strategy on the OANDA demo account")
     t.add_argument("--pairs", help="comma-separated, default: all pairs in data/")
@@ -147,7 +186,7 @@ def main(argv=None) -> int:
     t.add_argument("--once", action="store_true", help="run one cycle and exit")
     args = p.parse_args(argv)
     handlers = {"search": cmd_search, "backtest": cmd_backtest, "signal": cmd_signal, "download": cmd_download,
-     "account": cmd_account, "trade": cmd_trade}
+     "account": cmd_account, "trade": cmd_trade, "validate": cmd_validate}
     try:
         handlers[args.cmd](args)
     except KeyboardInterrupt:

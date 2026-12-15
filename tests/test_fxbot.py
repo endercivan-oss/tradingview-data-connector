@@ -224,6 +224,23 @@ class TestBreakevenAndVersions(unittest.TestCase):
                 versions.experiment({"breakeven_r": 1.0}, "again", pairs, path)
 
 
+class TestAdxFilter(unittest.TestCase):
+    def test_adx_min_only_removes_signals(self):
+        import os
+        from fxbot import indicators as ind
+        from fxbot.backtest import load_csv
+        from fxbot.strategies import STRATEGIES
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        df = load_csv(os.path.join(root, "data", "EURUSD_4h.csv"))
+        plain = STRATEGIES["macd_trend"](df)
+        filtered = STRATEGIES["macd_trend"](df, adx_min=25)
+        adx = ind.adx(df)
+        self.assertTrue(((filtered == plain) | (filtered == 0)).all())
+        self.assertTrue((adx[filtered != 0] >= 25).all())
+        self.assertTrue((filtered[(plain != 0) & (adx >= 25)] != 0).all())
+        self.assertLess((filtered != 0).sum(), (plain != 0).sum())
+
+
 class TestResearchBrief(unittest.TestCase):
     def test_brief_lists_version_memory_and_levers(self):
         import os

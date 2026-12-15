@@ -134,6 +134,77 @@
           }
         }
       }
+    },
+    {
+      "id": "v3",
+      "parent": "v2",
+      "strategy": "macd_trend",
+      "change": {
+        "breakeven_r": 1.0,
+        "adx_min": 25
+      },
+      "hypothesis": "BabyPips repeats that trend tools lose in ranging markets (ADX < 20-25). macd_trend is a trend strategy and lost in 2 of 6 walk-forward folds. Skipping signals when ADX(14) < 25 should remove range trades and lower the chance of loss.",
+      "created": "2026-12-15T19:45:52+00:00",
+      "status": "rejected",
+      "verdict": "walk-forward not better (+9.0R vs +10.0R)",
+      "result": {
+        "score": 8,
+        "approved": true,
+        "params": {
+          "adx_min": 25,
+          "breakeven_r": 1.0,
+          "rr": 2.0,
+          "stop_atr": 2.0
+        },
+        "walk_forward_r": 8.96,
+        "trades": 54,
+        "profit_factor": 1.372,
+        "win_rate": 27.8,
+        "mc_loss_prob": 0.185,
+        "mc_dd95": 13.2,
+        "folds_r": [
+          -1.0,
+          8.0,
+          -1.0,
+          0.0,
+          -7.0,
+          10.0
+        ],
+        "checks": {
+          "Unseen trades": {
+            "value": "54 (need 50+)",
+            "passed": true
+          },
+          "Walk-forward profit": {
+            "value": "+9.0R",
+            "passed": true
+          },
+          "Profitable folds": {
+            "value": "3/6",
+            "passed": true
+          },
+          "Profit factor": {
+            "value": "1.37 (need 1.1+)",
+            "passed": true
+          },
+          "Monte Carlo 95% drawdown": {
+            "value": "13.2% (max 25%)",
+            "passed": true
+          },
+          "Monte Carlo chance of loss": {
+            "value": "19%",
+            "passed": true
+          },
+          "Parameter stability": {
+            "value": "67% of settings profitable",
+            "passed": true
+          },
+          "2x spread": {
+            "value": "+12.9R",
+            "passed": true
+          }
+        }
+      }
     }
   ]
 }

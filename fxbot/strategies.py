@@ -6,7 +6,8 @@ Exits are handled by the backtester (ATR stop-loss and a reward:risk target), so
 every strategy is judged by the same risk rules.
 """
 
-from typing import Callable, Dict, List
+import functools
+from typing import Callable, Dict, List, Optional
 
 import pandas as pd
 
@@ -65,14 +66,30 @@ def rsi_reversal(df, rsi_len=14, low=30, **_):
     return ind.crossed_above(r, low).astype(int) - ind.crossed_below(r, 100 - low).astype(int)
 
 
-STRATEGIES: Dict[str, Callable[..., pd.Series]] = {
+def with_filters(fn: Callable[..., pd.Series]) -> Callable[..., pd.Series]:
+    """Add the optional filters every strategy shares (off unless set).
+
+    - ``adx_min``: keep a signal only if ADX(14) on its candle is at least this
+      value, i.e. the market is trending (BabyPips: ADX under 20 = range,
+      over 25 = trend; trend tools lose in ranges).
+    """
+    @functools.wraps(fn)
+    def run(df, adx_min: Optional[float] = None, **params):
+        sig = fn(df, **params)
+        if adx_min is not None:
+            sig = sig.where(ind.adx(df) >= adx_min, 0).astype(int)
+        return sig
+    return run
+
+
+STRATEGIES: Dict[str, Callable[..., pd.Series]] = {name: with_filters(fn) for name, fn in {
     "trend_pullback": trend_pullback,
     "ma_crossover": ma_crossover,
     "donchian_breakout": donchian_breakout,
     "macd_trend": macd_trend,
     "bollinger_range": bollinger_range,
     "rsi_reversal": rsi_reversal,
-}
+}.items()}
 
 # Deliberately small grids: the more combinations tried, the more a "winner" is luck.
 _RISK_GRID = [{"stop_atr": s, "rr": r} for s in (1.5, 2.0) for r in (1.5, 2.0, 3.0)]

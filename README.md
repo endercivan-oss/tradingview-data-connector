@@ -78,6 +78,7 @@ with their numbers so they aren't retried.
 |---|---|---|---|---|---|---|
 | v1 | MACD + 200 EMA as found by the search | 5/8 | +7.5R | 1.08 | 39% | superseded |
 | **v2** | **move stop to entry once +1R in profit** | **7/8** | **+10.0R** | **1.14** | **30%** | **current** |
+| v3 | v2 + only trade when ADX(14) ≥ 25 (BabyPips) | 8/8 | +9.0R | 1.37 | 18% | rejected: less total R |
 
 v2's hypothesis came from trade memory: 31% of v1's losing trades had been +1R
 in profit first. Caveat: that lead was found in the same history the

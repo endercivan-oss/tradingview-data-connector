@@ -19,6 +19,7 @@ LEVERS = {
     "max_bars": "close a trade still open after this many candles, at the candle's close (e.g. 12, 20, 30)",
     "stop_atr": "stop distance in ATRs; fixes it instead of letting walk-forward choose 1.5 or 2.0",
     "rr": "target as a multiple of the stop; fixes it instead of letting walk-forward choose 1.5/2/3",
+    "adx_min": "only take signals when ADX(14) is at least this (e.g. 20, 25): skip ranging markets",
     "trend": "macd_trend only: EMA length of the trend filter (default 200)",
 }
 

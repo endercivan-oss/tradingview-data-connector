@@ -1,177 +1,163 @@
-# BabyPips School of Pipsology: notes for the bot
+# BabyPips School of Pipsology: what the bot learned
 
-> **Source:** written from Claude's general knowledge of the BabyPips School of
-> Pipsology. babypips.com blocks automated reading (Cloudflare 403), so these
-> notes were **not** copied from the live site and may differ from its current
-> wording. Each idea is turned into something the bot can test. An idea is
-> only adopted if it passes the strict validation (see PLAYBOOK.md).
+> **Source:** notes the owner made from babypips.com/learn with Claude in
+> Chrome (Claude Doc "School of Pipsology notları",
+> https://claude.ai/artifact/3GK5Ae9X54X9h5HEg7tRR2). They cover the free
+> course from Preschool to Undergraduate: about 150 lesson notes and 150
+> "testable idea" lines (with repeats). babypips.com itself blocks automated
+> reading, so this file is built from those notes, not from the site directly.
+>
+> An idea is adopted only if it passes the strict validation in
+> `research/PLAYBOOK.md`. A lesson saying something works is a hypothesis,
+> not proof.
 
 Status for each idea:
 
 - **in bot**: already used
 - **lever**: testable now with `--change`
-- **needs code**: needs a new optional setting first
+- **needs code**: needs a new optional setting first (backtest and live
+  trader)
+- **live**: a safety rule for the live trader only; tightening safety is
+  always allowed
+- **gap**: something the backtest doesn't model yet
 
-## Preschool / Kindergarten: what forex is
+## What the bot already does the BabyPips way
 
-- Currencies trade in pairs. A pip is the 4th decimal place (the 2nd for JPY
-  pairs). A lot is the unit of size. Leverage multiplies both gains and losses.
-- The market runs 24 hours, 5 days a week, in three sessions:
-  - Tokyo/Sydney
-  - London
-  - New York
-- Liquidity and movement are highest in the London–New York overlap.
-- **For the bot:**
-  - pip size and spread cost are already in the backtester (**in bot**).
-  - A *session filter* (trade only on signals during London/NY hours) is a
-    classic BabyPips idea (**needs code**: `session` setting).
+| Lesson rule | Where in the bot |
+|---|---|
+| Risk a fixed 1% per trade; mandatory stop on every trade | Default 1% risk, over 2% refused; every order carries a stop |
+| Size the position from the stop distance (lot = $ risk ÷ (stop pips × pip value)) | `signal.position_units` |
+| Stop 1.5–2 × ATR(14) | `stop_atr` 1.5 / 2.0 |
+| Pip is 0.01 for JPY pairs, 0.0001 otherwise | `backtest.pip_size` |
+| Signals only on closed candles | Backtest and live trader both use closed candles |
+| Judge by expectancy, not win rate; at least 30 trades before going live | Profit factor and walk-forward R checks; needs 50+ unseen trades |
+| Trade majors first (lowest cost) | EURUSD, GBPUSD, USDJPY, AUDUSD |
+| MACD crossing its signal line, in the trend direction | `macd_trend` (MACD cross + 200 EMA) |
+| Price above the 200 average means look for buys only | 200 EMA filter in `macd_trend` |
+| Moving the stop to protect profit | v2: stop to break-even at +1R |
 
-## Grade 1–2: support, resistance and candlesticks
+## Gaps the lessons point out in the backtest
 
-- Support and resistance are zones, not exact lines. Price often respects them
-  several times. A broken resistance often becomes support.
-- Trend lines and channels; trade in the trend's direction.
-- Candlestick patterns:
-  - doji (indecision)
-  - hammer / shooting star (rejection)
-  - engulfing (reversal)
-  - They matter most *at* support/resistance.
-- **For the bot:**
-  - Donchian breakout (break of recent high/low) was tested in the search
-    and rejected.
-  - Idea: only take MACD signals whose candle is a bullish/bearish
-    engulfing or hammer (**needs code**: `candle_confirm` setting).
+- **Swap (overnight interest)** is not charged. The current strategy holds
+  trades ~17 candles (about 3 days), so swap matters a little (**gap**).
+- **Short trades exit at the ask.** The backtest charges the spread once on
+  entry, which is roughly equivalent but not exact (**gap**, small).
+- **Slippage:** record the real fill price in the live journal and compare
+  it with the backtest assumption (**live**).
 
-## Grade 3: Fibonacci
+## Testable ideas, grouped
 
-- In a trend, pullbacks often stop near the 38.2%, 50% or 61.8% retracement
-  of the last swing.
-- Extensions (127.2%, 161.8%) are used as profit targets.
-- **For the bot:** idea is to enter pullbacks only between the 38.2% and
-  61.8% levels of the last swing (**needs code**).
+### Market regime: trend or range? (the most repeated lesson)
 
-## Grade 4: moving averages
+The lessons repeat this many times. Trend tools (MA, MACD) win in trends and
+lose in ranges; oscillators (RSI, Stochastic) do the opposite. Decide the
+regime first.
 
-- SMA vs EMA: the EMA reacts faster.
-- Price above a long MA (e.g. 200) means uptrend bias. MA crossovers signal
-  trend changes but lag and whipsaw in ranges.
-- **For the bot:**
-  - The 200 EMA trend filter is in the current strategy (**in bot**).
-  - Its length is a lever: `trend` (e.g. 100, 150).
-  - The plain MA crossover was tested and rejected.
+- **ADX filter:** only take trend signals when ADX > 25 (20 = range, 20–25
+  grey zone) (**needs code**: `adx_min`). The ADX indicator already exists.
+- **Choppiness Index:** CHOP < 38.2 means trending, > 61.8 means choppy;
+  don't trend-trade when choppy (**needs code**: `chop_max`).
+- **Regime switching:** in ranges run a range set (CHOP > 61.8, lower
+  Bollinger band, Stochastic cross under 20, 1.5 ATR stop); in trends run a
+  trend set (ADX > 25, above a rising 50 EMA, RSI back above 50, 1.5 ATR
+  stop) (**needs code**, a bigger change).
 
-## Grade 5: popular indicators
+### Trend direction
 
-- Bollinger Bands: price near the bands in a range = possible reversal. A band
-  squeeze (narrow bands) often comes before a breakout.
-- MACD: line/signal crossovers show momentum shifts, but they lag.
-- Parabolic SAR and Stochastic.
-- RSI: above 70 overbought, below 30 oversold. Best in ranges; in strong
-  trends it can stay overbought for a long time.
-- ADX: above 25 means a trending market; below 20, a ranging one.
-- Main lessons:
-  - use leading indicators (oscillators) in ranges
-  - use lagging indicators (MA, MACD) in trends
-  - don't stack many indicators that say the same thing
-- **For the bot:**
-  - MACD + EMA is the current strategy (**in bot**). Bollinger range and RSI
-    reversal were tested and rejected.
-  - Idea: only take MACD trend signals when ADX > 20–25, so the bot doesn't
-    trend-trade in ranges (**needs code**: `adx_min` setting; the ADX
-    indicator already exists).
+- **Higher-timeframe filter:** take 4h signals only in the daily trend's
+  direction (**needs code**: `htf_trend`).
+- **MA stack:** buy only when 10 > 20 > 50 SMA (**needs code**).
+- **Swing structure:** uptrend = the last two highs and lows are rising
+  (**needs code**).
+- **200 SMA instead of 200 EMA:** SMA filters more false turns (**needs
+  code**, small; the `trend` lever already changes the length).
 
-## Grade 6: oscillators and momentum
+### When to trade
 
-- Divergence:
-  - Regular divergence (price makes a higher high, the oscillator does not)
-    warns of a reversal.
-  - Hidden divergence suggests the trend will continue.
-- **For the bot:** divergence detection is complex and easy to over-fit. Low
-  priority.
+- **Session filter:** only open trades in London and New York hours, or
+  08:00–12:00 ET (**needs code**: `session`).
+- **Avoid illiquid times:** no new trades 16:45–17:30 ET (daily rollover)
+  (**needs code**).
+- **News filter:** no new trades just before 08:30, 10:00 and 14:00 ET
+  releases (**needs code**). A real economic calendar would be better.
+- **Weekend gap risk:** close positions before the Friday close (**needs
+  code**).
 
-## Grade 7: important chart patterns
+### Entries
 
-- Double top/bottom, head and shoulders, wedges, rectangles, triangles.
-- A measured-move target equals the pattern's height.
-- **For the bot:** hard to code robustly. Low priority.
+- **RSI pullback:** in an uptrend (price > 200 EMA), RSI dips below 50 and
+  closes back above it: buy (**needs code**; a new strategy to compare).
+- **EMA pullback:** in an uptrend, price touches the 20 EMA and closes
+  above it: buy, stop 1.5 ATR (**needs code**).
+- **Fibonacci zone:** enter pullbacks in the 50–61.8% zone on a candle
+  closing in the trend direction (**needs code**).
+- **Candle confirmation:** hammer or engulfing at support, then a candle
+  closing beyond the pattern (**needs code**).
+- **Squeeze breakout:** Bollinger bandwidth at its 120-candle low (or the
+  Bollinger bands inside Keltner): enter on the first close outside
+  (**needs code**; a new strategy).
+- **Osc exits, not entries:** code oscillator signals as "leaving" the
+  extreme zone, not "entering" it (applies to `rsi_reversal`).
 
-## Grade 8: pivot points
+### Exits
 
-- Daily pivot = (high + low + close) / 3 of the previous day, with S1/S2 and
-  R1/R2 levels. They're used as intraday support/resistance and targets.
-- **For the bot:** more useful on 1h charts than on 4h. Low priority.
+- **Partial profits:** close 1/3 at 1R, 1/3 at 2R, let the rest run; or
+  half at 50% of the target (**needs code**: `partial`).
+- **Trailing stop:** PSAR or ATR trailing exit (**needs code**:
+  `trail_atr`).
+- **Break-even level:** other than 1.0R (**lever**: `breakeven_r`).
+- **Time limit** (**lever**: `max_bars`). The trade memory suggests it
+  will hurt, because long trades make most of the profit.
 
-## Grade 9: putting indicators together
+### Risk and account safety (live trader)
 
-- Use one tool per job:
-  - trend
-  - entry trigger
-  - exit
-- Confirm across timeframes: trade the lower timeframe in the direction of
-  the higher one (e.g. a 4h entry only in the daily trend's direction).
-- **For the bot:** idea is a daily-trend filter, where the daily close must
-  be above/below its daily EMA (**needs code**: `htf_trend` setting).
+- **Drawdown breaker:** stop opening trades if equity falls X% from its
+  start or peak (**live**).
+- **Spread filter:** don't open if the spread is over 2× normal (**live**).
+- **Margin check:** don't open if margin level after the trade would be
+  under e.g. 500% (**live**).
+- **Leverage cap:** keep total positions ÷ equity under e.g. 5:1
+  (**live**).
+- **Correlation:** EURUSD and GBPUSD move together, so two open trades
+  there are close to double risk (**live** or **needs code**).
 
-## Grade 10–11: fundamentals and market sentiment
+### Lower priority (complex or easy to over-fit)
 
-- Interest rates are the biggest driver. Higher expected rates strengthen a
-  currency.
-- Major news (NFP, CPI, central bank decisions) causes spikes and gaps.
-- COT report: extreme positioning of speculators warns of reversals.
-- Risk-on/risk-off: JPY and CHF are safe havens; AUD and NZD are risk
-  currencies.
-- **For the bot:** a news filter (no new trades in the hours around major
-  releases) needs an economic calendar source (**needs code + data**).
+Lower priority:
 
-## Grade 12: carry trade
+- divergence
+- Elliott waves
+- harmonic patterns (Gartley, AB=CD)
+- chart patterns (double top, flags)
+- Ichimoku
+- pivot points (better on intraday charts)
+- Heikin Ashi
+- sentiment (retail positioning)
+- data-surprise trading
 
-- Earn the interest-rate difference by holding the higher-yielding currency.
-- It works in calm markets and crashes in risk-off moves.
-- **For the bot:** not relevant to a 4h technical strategy.
+## Ranked plan
 
-## Senior year: risk management (the most important part)
+### For the weekly research loop
 
-- **Risk 1–2% of the account per trade.** The bot enforces this: default 1%,
-  over 2% refused (**in bot**).
-- Size the position from the stop distance, not the other way round
-  (**in bot**).
-- **Stop placement:** beyond the market's normal noise. ATR multiples are a
-  standard way to do this (**in bot**: `stop_atr` lever).
-- **Reward:risk of at least 1:2.** A low win rate can still be profitable
-  (the current version wins ~25% with 2R targets) (**in bot**: `rr` lever).
-- **Drawdown:** after a 50% loss you need +100% to recover, so protect
-  capital first. The Monte Carlo worst-5% drawdown check covers this
-  (**in bot**).
-- **Scaling and trade management:**
-  - move the stop to break-even (**in bot**: v2, `breakeven_r`)
-  - trailing stops (**needs code**: `trail_atr` setting)
-  - partial profits (**needs code**)
-- **Correlation:**
-  - EURUSD and GBPUSD tend to move together, so two trades in them can
-    double the real risk.
-  - USDJPY often moves opposite to them.
-  - (**needs code**: limit total open risk on correlated pairs.)
-- **Trading plan and journal:** written rules, record every trade, review
-  results. This is the version registry, the trade memory and the CSV
-  journal (**in bot**).
-- **Psychology:**
-  - Don't revenge-trade, overtrade, or move stops further away.
-  - Demo-trade until the system is consistent.
-  - The bot follows rules mechanically, and this project requires an 8/8
-    validation plus at least a month on demo before real money.
+Ranked by how often the lessons stress the idea, how well our trade memory
+supports it, and how little it over-fits:
 
-## Ideas ranked for the weekly research loop
+1. **ADX trend filter** (`adx_min` 20 or 25). This is the lesson repeated
+   most often. MACD is a trend tool, and the strategy lost in 2 of its 6
+   walk-forward periods, which looks like ranging markets.
+2. **Choppiness filter** (`chop_max` 61.8). The same idea measured
+   differently; test it after ADX, never together with it.
+3. **Daily trend filter** (`htf_trend`).
+4. **Session filter** (`session`: London + New York).
+5. **Partial profit / trailing stop.** The longest quarter of trades made
+   +23.5R, so the exit matters.
+6. **Close before the weekend.**
 
-Ranked by how well the current trade memory supports them and how little they
-over-fit:
+### Safety work for the live trader
 
-1. **ADX trend filter** (`adx_min`). The strategy is trend-following and lost
-   in two of six folds, which is typical of trend systems in ranging
-   markets. (needs code)
-2. **Trailing stop** (`trail_atr`). The longest-held quarter of trades made
-   +23.5R, so letting winners run seems to matter. (needs code)
-3. **Higher-timeframe trend filter** (`htf_trend`). (needs code)
-4. **Break-even level** other than 1.0R, e.g. 1.5. (lever, no code)
-5. **Session filter** (`session`). (needs code)
-6. **Correlation risk cap** for EURUSD and GBPUSD. (needs code; affects the
-   live trader)
+These need no experiment, because they only make the live bot safer:
+
+- drawdown breaker
+- spread filter
+- margin check
+- correlation cap

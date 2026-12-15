@@ -125,8 +125,6 @@ class TestData(unittest.TestCase):
             parse_response({"status": "error", "message": "bad key"})
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestValidation(unittest.TestCase):
@@ -191,6 +189,19 @@ class TestBreakevenAndVersions(unittest.TestCase):
         sig = pd.Series(0, index=df.index); sig.iloc[19] = 1
         self.assertEqual(run_backtest(df, sig, "EURUSD", 1.0, 2.0, spread_pips=0, breakeven_r=1.0).trades, [])
 
+    def test_time_limit_closes_at_candle_close(self):
+        from fxbot.backtest import run_backtest
+        # Entry at bar 20's open (1.0); price drifts up but never reaches stop or target.
+        rows = flat(20) + [(1.0, 1.0005, 0.9995, 1.0002), (1.0002, 1.0006, 0.9998, 1.0004),
+                           (1.0004, 1.0008, 1.0000, 1.0006), (1.0006, 1.0009, 1.0001, 1.0007)]
+        df = candles(rows)
+        sig = pd.Series(0, index=df.index); sig.iloc[19] = 1
+        t = run_backtest(df, sig, "EURUSD", 1.0, 2.0, spread_pips=0, max_bars=3).trades[0]
+        self.assertEqual(t.reason, "time")
+        self.assertEqual(t.bars_held, 3)
+        self.assertEqual(t.exit_time, df.index[22])
+        self.assertGreater(t.r, 0)
+
     def test_version_gate(self):
         from fxbot.versions import better
         base = {"score": 5, "walk_forward_r": 7.5, "profit_factor": 1.08, "mc_loss_prob": 0.39}
@@ -211,3 +222,25 @@ class TestBreakevenAndVersions(unittest.TestCase):
             self.assertIn(e["status"], ("current", "rejected"))
             with self.assertRaises(RuntimeError):
                 versions.experiment({"breakeven_r": 1.0}, "again", pairs, path)
+
+
+class TestResearchBrief(unittest.TestCase):
+    def test_brief_lists_version_memory_and_levers(self):
+        import os
+        from fxbot import versions
+        from fxbot.research import LEVERS, brief
+        from fxbot.search import load_pairs
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        text = brief(load_pairs(os.path.join(root, "data"), "4h"), versions.load())
+        self.assertIn("Current version:", text)
+        self.assertIn("Trade memory", text)
+        for lever in LEVERS:
+            self.assertIn(lever, text)
+
+    def test_brief_without_registry(self):
+        from fxbot.research import brief
+        self.assertIn("--init", brief({}, {"current": None, "versions": []}))
+
+
+if __name__ == "__main__":
+    unittest.main()

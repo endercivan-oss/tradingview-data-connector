@@ -4,6 +4,7 @@
   python -m fxbot backtest --pair EURUSD       # detailed backtest of the chosen strategy
   python -m fxbot signal --balance 10000       # is there a trade right now?
   python -m fxbot download --pair EURUSD       # refresh data (needs TWELVE_DATA_API_KEY)
+  python -m fxbot research-brief               # what the weekly research loop reads first
   python -m fxbot account                      # check the OANDA demo connection
   python -m fxbot trade --dry-run              # run on OANDA demo without placing orders
   python -m fxbot trade                        # run on OANDA demo, placing orders
@@ -77,6 +78,11 @@ def cmd_experiment(args):
           f"chance of loss {r['mc_loss_prob']:.0%}")
 
 
+def cmd_research_brief(args):
+    from .research import brief
+    print(brief(load_pairs(args.data, args.timeframe)))
+
+
 def cmd_search(args):
     pairs = load_pairs(args.data, args.timeframe)
     results = search(pairs, args.split, args.risk)
@@ -100,7 +106,8 @@ def cmd_backtest(args):
         params = {"stop_atr": 2.0, "rr": 2.0}
     df = load_csv(os.path.join(args.data, f"{args.pair.upper()}_{args.timeframe}.csv"))
     res = run_backtest(df, STRATEGIES[name](df, **params), args.pair, params["stop_atr"], params["rr"],
-                       risk_pct=args.risk, breakeven_r=params.get("breakeven_r"))
+                       risk_pct=args.risk, breakeven_r=params.get("breakeven_r"),
+                           max_bars=params.get("max_bars"))
     print(f"{name} on {args.pair.upper()} {args.timeframe}, {df.index[0]:%Y-%m-%d} to {df.index[-1]:%Y-%m-%d}")
     print(_fmt(res.stats()))
     if args.trades:
@@ -225,6 +232,7 @@ def main(argv=None) -> int:
     x.add_argument("--init", action="store_true", help="create v1 from the search winner")
     x.add_argument("--change", help='JSON, e.g. \'{"breakeven_r": 1.0}\'')
     x.add_argument("--hypothesis", help="why this change should help")
+    sub.add_parser("research-brief", help="summary for the weekly research loop")
     sub.add_parser("account", help="show the OANDA demo account")
     t = sub.add_parser("trade", help="trade the best strategy on the OANDA demo account")
     t.add_argument("--pairs", help="comma-separated, default: all pairs in data/")
@@ -233,7 +241,8 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     handlers = {"search": cmd_search, "backtest": cmd_backtest, "signal": cmd_signal, "download": cmd_download,
      "account": cmd_account, "trade": cmd_trade, "validate": cmd_validate,
-     "versions": cmd_versions, "experiment": cmd_experiment}
+     "versions": cmd_versions, "experiment": cmd_experiment,
+     "research-brief": cmd_research_brief}
     try:
         handlers[args.cmd](args)
     except KeyboardInterrupt:

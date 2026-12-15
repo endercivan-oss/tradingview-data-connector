@@ -9,6 +9,8 @@ Rules:
 - Optional break-even: once a trade has been ``breakeven_r`` R in profit at a
   candle's close-out, the stop moves to the entry price from the *next* candle
   (inside one candle the order of high and low is unknown).
+- Optional time limit: a trade still open after ``max_bars`` candles is closed
+  at the close of that candle.
 - One position per pair at a time; signals while in a trade are ignored.
 
 Results are in R (multiples of the amount risked), so they are independent of
@@ -82,10 +84,11 @@ class Result:
 
 def run_backtest(df: pd.DataFrame, signals: pd.Series, pair: str, stop_atr: float = 1.5,
                  rr: float = 2.0, spread_pips: Optional[float] = None, risk_pct: float = 1.0,
-                 atr_len: int = 14, breakeven_r: Optional[float] = None) -> Result:
+                 atr_len: int = 14, breakeven_r: Optional[float] = None,
+                 max_bars: Optional[int] = None) -> Result:
     spread = (DEFAULT_SPREAD_PIPS.get(pair.upper(), 1.5) if spread_pips is None else spread_pips) * pip_size(pair)
     a = ind.atr(df, atr_len).to_numpy()
-    o, h, l = df["open"].to_numpy(), df["high"].to_numpy(), df["low"].to_numpy()
+    o, h, l, c = (df[k].to_numpy() for k in ("open", "high", "low", "close"))
     sig = signals.reindex(df.index).fillna(0).to_numpy()
     times = df.index if isinstance(df.index, pd.DatetimeIndex) else pd.to_datetime(df["timestamp"])
     result = Result(risk_pct=risk_pct)
@@ -106,6 +109,8 @@ def run_backtest(df: pd.DataFrame, signals: pd.Series, pair: str, stop_atr: floa
             exit_px, reason = pos.stop, ("stop" if pos.stop != pos.entry else "breakeven")
         elif favour >= rr * risk:
             exit_px, reason = pos.target, "target"
+        elif max_bars is not None and i - entry_i + 1 >= max_bars:
+            exit_px, reason = c[i], "time"
         else:
             pos.mae_r = max(pos.mae_r, adverse / risk)
             pos.mfe_r = max(pos.mfe_r, favour / risk)
@@ -113,7 +118,10 @@ def run_backtest(df: pd.DataFrame, signals: pd.Series, pair: str, stop_atr: floa
                 pos.stop = pos.entry  # takes effect from the next candle
             return False
         pos.r = d * (exit_px - pos.entry) / risk
-        if pos.r < 0:  # stopped: the stop (or gap) is the worst point; ignore the bar's other side
+        if reason == "time":
+            pos.mae_r = max(pos.mae_r, adverse / risk)
+            pos.mfe_r = max(pos.mfe_r, favour / risk)
+        elif pos.r < 0:  # stopped: the stop (or gap) is the worst point; ignore the bar's other side
             pos.mae_r = max(pos.mae_r, -pos.r)
         else:          # target: the stop was not touched, so the bar's adverse side counts
             pos.mae_r = max(pos.mae_r, adverse / risk)

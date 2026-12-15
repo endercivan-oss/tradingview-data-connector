@@ -47,6 +47,7 @@ class FakeOanda:
         self.candles_df, self.currency, self.balance = candles, currency, balance
         self.trades, self.cancel = list(open_trades), cancel
         self.stop_updates = []
+        self.closed = []
 
     def request(self, method, url, timeout=None, params=None, json=None):
         self.calls.append((method, url))
@@ -65,6 +66,9 @@ class FakeOanda:
             rows.append({"complete": False, "time": "2099-01-01T00:00:00.000000000Z",
                          "mid": {"o": "9", "h": "9", "l": "9", "c": "9"}})  # still forming
             return Resp(200, {"candles": rows})
+        if path.endswith("/close") and method == "PUT":
+            self.closed.append(path)
+            return Resp(200, {"orderFillTransaction": {"price": "1.10500"}})
         if path.endswith("/orders") and method == "PUT":
             self.stop_updates.append((path, json))
             return Resp(200, {"stopLossOrderTransaction": {"price": json["stopLoss"]["price"]}})
@@ -181,6 +185,22 @@ class TestBreakevenLive(unittest.TestCase):
         fake = FakeOanda(self.candles, open_trades=[self.trade(self.best / 2)])
         self.assertEqual(make(fake).run_once()[0]["action"], "skip")
         self.assertEqual(fake.stop_updates, [])
+
+    def test_time_limit_closes_old_trade(self):
+        # The trade opened during candle -10, so 10 candles have closed since.
+        fake = FakeOanda(self.candles, open_trades=[self.trade(self.best * 2)])
+        trader = make(fake)
+        trader.params = {**PARAMS, "max_bars": 10}
+        event = trader.run_once()[0]
+        self.assertEqual(event["action"], "time-exit")
+        self.assertTrue(fake.closed[0].endswith("/trades/42/close"))
+
+    def test_time_limit_not_reached(self):
+        fake = FakeOanda(self.candles, open_trades=[self.trade(self.best * 2)])
+        trader = make(fake)
+        trader.params = {**PARAMS, "max_bars": 11}
+        self.assertEqual(trader.run_once()[0]["action"], "skip")
+        self.assertEqual(fake.closed, [])
 
 
 class TestSafety(unittest.TestCase):

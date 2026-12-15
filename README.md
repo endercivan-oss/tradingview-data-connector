@@ -85,7 +85,29 @@ validation uses, so the demo account is v2's real test. v2 still isn't approved
 for real money; it needs the chance of loss under 25%.
 
 The demo trader uses the current version automatically, including moving the
-stop to break-even on OANDA.
+stop to break-even on OANDA (and closing trades after `max_bars` candles if a
+version uses a time limit).
+
+## Weekly AI research loop
+
+Every Saturday a scheduled cloud session runs one experiment, following
+[`research/PLAYBOOK.md`](research/PLAYBOOK.md):
+
+1. It reads `python -m fxbot research-brief`, which lists:
+   - the current version
+   - the checks it fails
+   - what the trade memory shows
+   - every experiment already tried
+   - the settings it can change
+2. It picks one hypothesis backed by that evidence.
+3. It tests the hypothesis with `python -m fxbot experiment`, through the same
+   strict gate.
+4. It records the result in `fxbot/versions.json` and
+   [`research/LOG.md`](research/LOG.md), accepted or not.
+5. It opens a pull request for the owner to approve and sends a notification.
+
+It can never touch live trading, the risk cap or the validation thresholds, and
+it never merges its own work.
 
 ## Use
 
@@ -93,6 +115,7 @@ stop to break-even on OANDA.
 pip install -r requirements.txt
 python -m fxbot search                    # re-run the strategy search
 python -m fxbot validate                  # strict tests + trade memory
+python -m fxbot research-brief            # what the research loop reads first
 python -m fxbot versions                  # version history and current version
 python -m fxbot experiment --change '{"breakeven_r": 1.5}' --hypothesis "why"
 python -m fxbot backtest --pair EURUSD --trades trades.csv

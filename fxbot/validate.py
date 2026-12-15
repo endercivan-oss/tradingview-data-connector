@@ -65,7 +65,8 @@ def _all_trades(name, params, pairs, spread_mult=1.0) -> Dict[str, List[Trade]]:
     for pair, df in pairs.items():
         spread = DEFAULT_SPREAD_PIPS.get(pair, 1.5) * spread_mult
         out[pair] = run_backtest(df, strat(df, **params), pair, params["stop_atr"], params["rr"],
-                                 spread_pips=spread, breakeven_r=params.get("breakeven_r")).trades
+                                 spread_pips=spread, breakeven_r=params.get("breakeven_r"),
+                           max_bars=params.get("max_bars")).trades
     return out
 
 
@@ -168,7 +169,12 @@ def memory_insights(trades: List[Trade]) -> List[str]:
         out.append(f"{near:.0%} of losing trades were at least +1R in profit before turning into a loss.")
     if len(winners):
         out.append(f"Winning trades went on average {winners.mae_r.mean():.2f}R against us before winning.")
-    out.append(f"Average trade length: {df.bars_held.mean() * 4 / 24:.1f} days.")
+    out.append(f"Average trade length: {df.bars_held.mean():.1f} candles "
+               f"(winners {winners.bars_held.mean():.1f}, losers {losers.bars_held.mean():.1f}).")
+    long_ = df[df.bars_held > df.bars_held.quantile(0.75)]
+    if len(long_):
+        out.append(f"The longest quarter of trades (over {df.bars_held.quantile(0.75):.0f} candles) "
+                   f"made {long_.r.sum():+.1f}R in total, {long_.r.mean():+.2f}R each.")
     by_pair = df.groupby("pair").r.sum().sort_values()
     out.append("Result by pair: " + ", ".join(f"{p} {r:+.1f}R" for p, r in by_pair.items()))
     return out

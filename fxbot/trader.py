@@ -6,7 +6,9 @@ Each cycle, for every pair:
    start must not act on an old signal), or if the pair already has an open trade.
 3. If a trade is open and the strategy uses break-even, move its stop to the
    entry price once the closed candles since entry show it reached
-   ``breakeven_r`` R in profit (the same rule as the backtest).
+   ``breakeven_r`` R in profit (the same rule as the backtest). If the strategy
+   has a time limit and the trade has been open for ``max_bars`` closed
+   candles, close it at market.
 4. Compute the signal on the last closed candle. If there is one, size it at
    ``risk_pct`` of the account balance and send a market order with the stop
    and target attached.
@@ -51,6 +53,24 @@ class Trader:
         events = [self._handle_pair(p, balance, open_trades) for p in self.pairs]
         return [e for e in events if e]
 
+    def _manage_time_limit(self, pair: str, trade: dict, df) -> Optional[dict]:
+        max_bars = self.params.get("max_bars")
+        if max_bars is None:
+            return None
+        # The entry candle is the one that was forming when the trade opened.
+        opened = pd.Timestamp(trade["openTime"]).floor("s")
+        held = int((df.index > opened - timedelta(hours=TIMEFRAME_HOURS[self.timeframe])).sum())
+        if held < max_bars:
+            return None
+        info = f"close trade {trade['id']} after {held} candles (limit {max_bars})"
+        if self.dry_run:
+            return self._record(pair, df.index[-1], "dry-run", info)
+        try:
+            fill = self.client.close_trade(trade["id"])
+        except Exception as exc:
+            return self._record(pair, df.index[-1], "error", f"{info}: {exc}")
+        return self._record(pair, df.index[-1], "time-exit", f"{info} at {fill.get('price')}")
+
     def _manage_breakeven(self, pair: str, trade: dict, df) -> Optional[dict]:
         be = self.params.get("breakeven_r")
         stop_order = trade.get("stopLossOrder") or {}
@@ -86,7 +106,8 @@ class Trader:
         self.last_seen[pair] = bar
         trade = open_trades.get(to_instrument(pair))
         if trade is not None:
-            return self._manage_breakeven(pair, trade, df) or self._record(pair, bar, "skip", "trade already open")
+            return (self._manage_time_limit(pair, trade, df) or self._manage_breakeven(pair, trade, df)
+                    or self._record(pair, bar, "skip", "trade already open"))
         closed_at = bar + timedelta(hours=TIMEFRAME_HOURS[self.timeframe])
         if self.now() - closed_at > self.max_age:
             return self._record(pair, bar, "skip", f"candle closed at {closed_at:%H:%M} UTC, too long ago")

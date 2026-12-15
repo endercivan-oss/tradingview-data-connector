@@ -113,3 +113,11 @@ class OandaClient:
         d = price_decimals(pair)
         return self._request("PUT", f"/accounts/{self.account_id}/trades/{trade_id}/orders",
                              json={"stopLoss": {"price": f"{price:.{d}f}", "timeInForce": "GTC"}})
+
+    def close_trade(self, trade_id: str) -> dict:
+        """Close an open trade at market."""
+        body = self._request("PUT", f"/accounts/{self.account_id}/trades/{trade_id}/close", json={"units": "ALL"})
+        fill = body.get("orderFillTransaction")
+        if not fill:
+            raise OandaError(f"Trade not closed: {body}")
+        return fill

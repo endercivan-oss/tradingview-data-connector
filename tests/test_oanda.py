@@ -40,7 +40,8 @@ class Resp:
 class FakeOanda:
     """Mimics the v20 endpoints the bot uses and records requests."""
 
-    def __init__(self, candles, currency="USD", balance="10000.0", open_trades=(), cancel=None):
+    def __init__(self, candles, currency="USD", balance="10000.0", open_trades=(), cancel=None,
+                 spread=0.00010, nav=None):
         self.headers = {}
         self.calls = []
         self.orders = []
@@ -48,6 +49,7 @@ class FakeOanda:
         self.trades, self.cancel = list(open_trades), cancel
         self.stop_updates = []
         self.closed = []
+        self.spread_px, self.nav = spread, nav
 
     def request(self, method, url, timeout=None, params=None, json=None):
         self.calls.append((method, url))
@@ -56,7 +58,13 @@ class FakeOanda:
         if path.endswith("/v3/accounts"):
             return Resp(200, {"accounts": [{"id": ACCOUNT}]})
         if path.endswith("/summary"):
-            return Resp(200, {"account": {"balance": self.balance, "currency": self.currency, "openTradeCount": 0}})
+            acct = {"balance": self.balance, "currency": self.currency, "openTradeCount": 0}
+            if self.nav is not None:
+                acct["NAV"] = self.nav
+            return Resp(200, {"account": acct})
+        if path.endswith("/pricing"):
+            return Resp(200, {"prices": [{"bids": [{"price": "1.10000"}],
+                                          "asks": [{"price": f"{1.1 + self.spread_px:.5f}"}]}]})
         if path.endswith("/openTrades"):
             return Resp(200, {"trades": self.trades})
         if "/candles" in path:
@@ -84,6 +92,7 @@ def make(fake, **kw):
     client = OandaClient("tok", ACCOUNT, session=fake)
     last = fake.candles_df.index[-1]
     kw.setdefault("now", lambda: last + timedelta(hours=4, minutes=5))
+    kw.setdefault("state_file", None)
     return Trader(client, "macd_trend", PARAMS, ["EURUSD"], journal=None, log=lambda *_: None, **kw)
 
 
@@ -148,6 +157,51 @@ class TestOandaTrader(unittest.TestCase):
     def test_non_usd_account_refused(self):
         with self.assertRaises(RuntimeError):
             make(FakeOanda(self.candles, currency="EUR")).run_once()
+
+
+class TestLiveSafety(unittest.TestCase):
+    def setUp(self):
+        self.candles, self.direction = eurusd_ending_on_signal()
+
+    def test_order_logs_slippage(self):
+        fake = FakeOanda(self.candles)
+        event = make(fake).run_once()[0]
+        self.assertEqual(event["action"], "order")
+        self.assertIn("slippage", event["detail"])
+
+    def test_wide_spread_blocks_entry(self):
+        fake = FakeOanda(self.candles, spread=0.00030)  # 3 pips vs 1 pip normal
+        event = make(fake).run_once()[0]
+        self.assertEqual(event["action"], "blocked")
+        self.assertIn("spread", event["detail"])
+        self.assertEqual(fake.orders, [])
+
+    def test_drawdown_brake(self):
+        import json, os, tempfile
+        state = os.path.join(tempfile.mkdtemp(), "state.json")
+        with open(state, "w") as f:
+            json.dump({"peak_nav": 12000.0}, f)
+        fake = FakeOanda(self.candles, nav="10000.0")  # 16.7% below peak
+        event = make(fake, state_file=state).run_once()[0]
+        self.assertEqual(event["action"], "blocked")
+        self.assertIn("drawdown", event["detail"])
+        self.assertEqual(fake.orders, [])
+
+    def test_peak_nav_is_remembered(self):
+        import json, os, tempfile
+        state = os.path.join(tempfile.mkdtemp(), "state.json")
+        make(FakeOanda(self.candles, nav="10500.0"), state_file=state).run_once()
+        self.assertEqual(json.load(open(state))["peak_nav"], 10500.0)
+
+    def test_correlation_cap(self):
+        # Two open trades already bet the same way on USD as the new EURUSD signal.
+        same = "1000" if self.direction == 1 else "-1000"
+        trades = [{"id": str(i), "instrument": inst, "price": "1.0", "currentUnits": same,
+                   "openTime": "2020-01-01T00:00:00.000000000Z"} for i, inst in enumerate(("GBP_USD", "AUD_USD"))]
+        fake = FakeOanda(self.candles, open_trades=trades)
+        event = make(fake).run_once()[0]
+        self.assertEqual(event["action"], "blocked")
+        self.assertIn("correlation", event["detail"])
 
 
 class TestBreakevenLive(unittest.TestCase):

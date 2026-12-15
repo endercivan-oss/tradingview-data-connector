@@ -121,3 +121,10 @@ class OandaClient:
         if not fill:
             raise OandaError(f"Trade not closed: {body}")
         return fill
+
+    def spread(self, pair: str) -> float:
+        """Current ask - bid for ``pair``, in price units."""
+        body = self._request("GET", f"/accounts/{self.account_id}/pricing",
+                             params={"instruments": to_instrument(pair)})
+        price = body["prices"][0]
+        return float(price["asks"][0]["price"]) - float(price["bids"][0]["price"])

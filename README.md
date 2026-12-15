@@ -94,6 +94,20 @@ The demo trader uses the current version automatically, including moving the
 stop to break-even on OANDA (and closing trades after `max_bars` candles if a
 version uses a time limit).
 
+## Live safety rules (demo trader)
+
+Checked before every new order. They only make the bot more careful, so they
+need no experiment:
+
+- **Drawdown brake:** no new trades while NAV is more than 10% below its
+  highest value (`reports/state.json`).
+- **Spread filter:** no new trade when the spread is over 2× the pair's
+  normal spread.
+- **Correlation cap:** at most 2 open trades betting the same way on the US
+  dollar.
+- **Slippage:** every fill is logged against the signal price in
+  `reports/journal.csv`.
+
 ## Weekly AI research loop
 
 Every Saturday a scheduled cloud session runs one experiment, following
